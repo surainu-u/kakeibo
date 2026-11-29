@@ -160,6 +160,56 @@
   }
   .month-bar .today:disabled{opacity:.35}
 
+  /* --- 集計モード（利用月／引き落とし月） --- */
+  .mode-bar{
+    display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px;
+    background:#0f141d;border:1px solid var(--line2);border-radius:14px;padding:4px;
+  }
+  .mode-btn{
+    font-family:inherit;font-size:13px;font-weight:700;color:#a9b6cc;
+    background:transparent;border:0;border-radius:11px;padding:11px 6px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;
+    transition:background .15s, color .15s, box-shadow .15s;
+  }
+  .mode-btn:active{transform:scale(.985)}
+  .mode-btn[aria-pressed="true"]{
+    color:#eef3ff;
+    background:linear-gradient(180deg, rgba(124,156,255,.30), rgba(124,156,255,.15));
+    box-shadow:0 0 0 1px rgba(124,156,255,.62) inset, 0 6px 14px -11px rgba(91,124,250,.95);
+  }
+  .card-close-row{
+    display:flex;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap;
+    font-size:11.5px;color:var(--muted2);
+  }
+  .card-close-row[hidden]{display:none}
+  .card-close-row .mlabel{flex:0 0 auto}
+  select#card-close{
+    font-family:inherit;font-size:13.5px;font-weight:700;color:#dbe5f5;
+    background:#0f141d;border:1px solid var(--line2);border-radius:10px;
+    padding:8px 26px 8px 10px;cursor:pointer;line-height:1.2;
+    -webkit-appearance:none;appearance:none;
+    background-image:linear-gradient(45deg,transparent 50%,#7f8ca2 50%),linear-gradient(135deg,#7f8ca2 50%,transparent 50%);
+    background-position:calc(100% - 14px) 52%, calc(100% - 10px) 52%;
+    background-size:4px 4px,4px 4px;background-repeat:no-repeat;
+  }
+  select#card-close:focus{outline:none;border-color:var(--accent)}
+  .close-hint{font-size:10.5px;color:#8794a9;margin-left:auto;line-height:1.4}
+
+  /* --- 引き落とし月の補足 --- */
+  .bill-note{
+    margin-top:11px;border-top:1px dashed #27303f;padding-top:9px;
+    font-size:11.5px;color:#a9b6cc;
+  }
+  .bill-note[hidden]{display:none}
+  .bill-line{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:2px 0}
+  .bill-line b{color:#e3eaf6;font-variant-numeric:tabular-nums;font-weight:700;font-size:12.5px}
+  .bill-line .bill-sub{color:#7d8aa0;font-size:10.5px;margin-left:5px}
+  .bill-badge{
+    font-size:10px;font-weight:700;color:#ffe1a8;
+    background:rgba(251,191,36,.13);border:1px solid rgba(251,191,36,.38);
+    border-radius:999px;padding:2px 7px;white-space:nowrap;
+  }
+
   /* --- サマリー --- */
   .sum-top{display:flex;align-items:baseline;justify-content:space-between}
   .sum-label{font-size:12px;color:var(--muted);font-weight:600}
@@ -432,17 +482,29 @@
     <button class="today" type="button" id="this-month">今月</button>
   </div>
 
+  <!-- 集計モード：利用月 / 引き落とし月 -->
+  <div class="mode-bar" role="group" aria-label="集計の基準">
+    <button class="mode-btn" type="button" id="mode-usage" aria-pressed="true"><span aria-hidden="true">📅</span>利用月</button>
+    <button class="mode-btn" type="button" id="mode-billing" aria-pressed="false"><span aria-hidden="true">💳</span>引き落とし月</button>
+  </div>
+  <div class="card-close-row" id="card-close-row" hidden>
+    <span class="mlabel">クレカ締め日</span>
+    <select id="card-close" aria-label="クレカの締め日"></select>
+    <span class="close-hint" id="close-hint"></span>
+  </div>
+
   <!-- サマリー -->
   <section class="card" aria-labelledby="h-sum">
     <h2 id="h-sum">月間サマリー <span class="hint" id="sum-filter-note"></span></h2>
     <div class="mrow-filter" id="member-filter" role="group" aria-label="記録者で絞り込み"></div>
     <div class="sum-top">
-      <span class="sum-label">合計</span>
+      <span class="sum-label" id="sum-label">合計</span>
       <span class="sum-count" id="sum-count">0件</span>
     </div>
     <div class="sum-amount" id="sum-amount"><span class="yen">¥</span>0</div>
     <div class="sum-delta" id="sum-delta"></div>
     <div class="pay-grid" id="pay-grid"></div>
+    <div class="bill-note" id="bill-note" hidden></div>
   </section>
 
   <!-- グラフ -->
@@ -467,7 +529,7 @@
       <button class="tool danger" type="button" id="clear">すべてのデータを消す</button>
     </div>
     <input type="file" id="file" accept=".json,application/json" hidden>
-    <p class="note">データはこの端末のブラウザ内（localStorage）にだけ保存されます。機種変更やブラウザのデータ消去に備えて、ときどき書き出ししておくと安心です。<br>家族とまとめるときは、お互いに書き出したJSONを「合算して読み込む」で取り込めます。同じ記録は二重になりません。</p>
+    <p class="note">データはこの端末のブラウザ内（localStorage）にだけ保存されます。機種変更やブラウザのデータ消去に備えて、ときどき書き出ししておくと安心です。<br>クレカの締め日と集計モード（利用月／引き落とし月）も一緒に保存されます。<br>家族とまとめるときは、お互いに書き出したJSONを「合算して読み込む」で取り込めます。同じ記録は二重になりません。</p>
   </section>
 
   <footer>
@@ -905,11 +967,60 @@ function ymLabel(ym) {
   return Number(p[0]) + '年' + Number(p[1]) + '月';
 }
 
-/** 指定月の集計（memberFilter を渡すと、その記録者だけを集計する） */
-function summarize(entries, ym, memberFilter) {
-  var list = filterEntriesByMember(entries, memberFilter).filter(function (e) { return ymOf(e.date) === ym; });
+/* --- クレカの締め日と引き落とし月 ---
+   締め日は 0＝末日締め、1〜28＝N日締め。それ以外は末日締めに丸める。 */
+var CARD_CLOSE_MAX = 28;
+
+function normalizeCardClose(value) {
+  if (value === null || value === undefined || value === '') return 0;
+  var n = Number(value);
+  if (!isFinite(n)) return 0;
+  n = Math.round(n);
+  if (n >= 1 && n <= CARD_CLOSE_MAX) return n;
+  return 0;
+}
+
+function cardCloseLabel(closeDay) {
+  var c = normalizeCardClose(closeDay);
+  return c === 0 ? '末日締め' : c + '日締め';
+}
+
+/**
+ * 利用日と締め日 → 引き落とし年月（YYYY-MM）
+ *   末日締め：常に 利用年月 + 1ヶ月（例 2026-11-29 → 2026-12）
+ *   N日締め：利用日の「日」が N 以下なら +1ヶ月、N より後なら +2ヶ月
+ *            （例 15日締め： 2026-11-15 → 2026-12 / 2026-11-16 → 2027-01）
+ */
+function cardBillingYM(dateStr, closeDay) {
+  var ym = ymOf(dateStr);
+  if (!/^\d{4}-\d{2}$/.test(ym)) return ym;
+  var day = Number(String(dateStr).slice(8, 10));
+  if (!isFinite(day) || day < 1) return ym;
+  var c = normalizeCardClose(closeDay);
+  if (c === 0) return shiftYM(ym, 1);
+  return shiftYM(ym, day <= c ? 1 : 2);
+}
+
+/** その記録が集計される年月。引き落とし月モードではクレカだけ引き落とし月に寄せる。 */
+function entryEffectiveYM(entry, mode, closeDay) {
+  var e = entry || {};
+  if (mode === 'billing' && e.pay === 'card') return cardBillingYM(e.date, closeDay);
+  return ymOf(e.date);
+}
+
+/** 指定月の集計（memberFilter を渡すと、その記録者だけを集計する）
+ *  opts.mode = 'usage'（利用月・従来どおり） / 'billing'（引き落とし月）
+ *  opts.cardClose = クレカの締め日（0＝末日）
+ */
+function summarize(entries, ym, memberFilter, opts) {
+  var o = opts || {};
+  var mode = o.mode === 'billing' ? 'billing' : 'usage';
+  var closeDay = normalizeCardClose(o.cardClose);
+  var source = filterEntriesByMember(entries, memberFilter);
+  var list = source.filter(function (e) { return entryEffectiveYM(e, mode, closeDay) === ym; });
 
   var total = 0;
+  var cardTotal = 0;
   var byPay = {};
   PAY_METHODS.forEach(function (p) { byPay[p.key] = { key: p.key, label: p.label, total: 0, count: 0 }; });
   var catTotals = {};
@@ -919,12 +1030,26 @@ function summarize(entries, ym, memberFilter) {
     var amount = Math.round(Number(e.amount) || 0);
     total += amount;
     var pk = PAY_LABEL[e.pay] ? e.pay : 'unspecified';
+    if (pk === 'card') cardTotal += amount;
     byPay[pk].total += amount;
     byPay[pk].count += 1;
     var ck = CATEGORY_NAMES.indexOf(e.category) >= 0 ? e.category : 'その他';
     catTotals[ck].total += amount;
     catTotals[ck].count += 1;
   });
+
+  /* 来月引き落とし予定：引き落とし月モードのときだけ、クレカで翌月に落ちる分を合計する */
+  var nextCardTotal = 0;
+  var nextCardCount = 0;
+  if (mode === 'billing') {
+    var nextYM = shiftYM(ym, 1);
+    source.forEach(function (e) {
+      if (!e || e.pay !== 'card') return;
+      var amount = Math.round(Number(e.amount) || 0);
+      if (!(amount > 0)) return;
+      if (cardBillingYM(e.date, closeDay) === nextYM) { nextCardTotal += amount; nextCardCount += 1; }
+    });
+  }
 
   var byCat = Object.keys(catTotals)
     .map(function (n) {
@@ -946,7 +1071,12 @@ function summarize(entries, ym, memberFilter) {
     average: list.length ? Math.round(total / list.length) : 0,
     byPay: byPay,
     byCat: byCat,
-    list: list
+    list: list,
+    mode: mode,
+    cardClose: closeDay,
+    cardTotal: cardTotal,
+    nextCardTotal: nextCardTotal,
+    nextCardCount: nextCardCount
   };
 }
 
@@ -1128,13 +1258,15 @@ function buildBackup(entries, prefs) {
     return o;
   });
   var cleanPrefs = {
-    lastPay: PAY_LABEL[p.lastPay] ? p.lastPay : 'unspecified'
+    lastPay: PAY_LABEL[p.lastPay] ? p.lastPay : 'unspecified',
+    cardClose: normalizeCardClose(p.cardClose),
+    mode: p.mode === 'billing' ? 'billing' : 'usage'
   };
   var ownMember = normalizeMember(p.member);
   if (ownMember) cleanPrefs.member = ownMember;
   return JSON.stringify({
     app: 'kakeibo-app',
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     prefs: cleanPrefs,
     entries: clean
@@ -1176,7 +1308,10 @@ function parseBackup(text) {
     entries: out,
     prefs: {
       lastPay: PAY_LABEL[prefsIn.lastPay] ? prefsIn.lastPay : '',
-      member: normalizeMember(prefsIn.member)
+      member: normalizeMember(prefsIn.member),
+      /* 旧バージョンのJSONには無いので、無ければ null（＝今の設定を保つ） */
+      cardClose: Object.prototype.hasOwnProperty.call(prefsIn, 'cardClose') ? normalizeCardClose(prefsIn.cardClose) : null,
+      mode: prefsIn.mode === 'billing' ? 'billing' : (prefsIn.mode === 'usage' ? 'usage' : null)
     }
   };
 }
@@ -1192,7 +1327,7 @@ var fileMode = 'replace';   // 'replace'（復元） / 'merge'（合算）
 
 var S = {
   entries: [],
-  prefs: { lastPay: 'unspecified', member: '' },
+  prefs: { lastPay: 'unspecified', member: '', cardClose: 0, mode: 'usage' },
   view: currentYM(),
   memberFilter: null,
   storageOK: true,
@@ -1238,6 +1373,8 @@ function load() {
       if (p && typeof p === 'object') {
         S.prefs.lastPay = PAY_LABEL[p.lastPay] ? p.lastPay : 'unspecified';
         S.prefs.member = normalizeMember(p.member);
+        S.prefs.cardClose = normalizeCardClose(p.cardClose);
+        S.prefs.mode = p.mode === 'billing' ? 'billing' : 'usage';
       }
     }
   } catch (err) {
@@ -1383,7 +1520,7 @@ function addEntry() {
   save();
 
   input.value = '';
-  S.view = ymOf(date);
+  S.view = entryEffectiveYM(entry, S.prefs.mode, S.prefs.cardClose) || ymOf(date);
   renderAll();
   updatePreview();
   input.focus();
@@ -1396,6 +1533,56 @@ function addEntry() {
 }
 
 /* ---------- 描画 ---------- */
+function monthShort(ym) {
+  var p = String(ym).split('-');
+  if (p.length < 2 || !p[0] || !p[1]) return '';
+  var y = Number(p[0]), m = Number(p[1]);
+  var now = new Date();
+  return (y === now.getFullYear() ? '' : y + '年') + m + '月';
+}
+
+/* 集計の基準（利用月／引き落とし月）を各描画に渡す */
+function viewOpts() {
+  return { mode: S.prefs.mode, cardClose: S.prefs.cardClose };
+}
+
+function fillCardCloseOptions() {
+  var sel = $('card-close');
+  if (!sel) return;
+  var html = '<option value="0">末日締め（翌月払い）</option>';
+  for (var d = 1; d <= CARD_CLOSE_MAX; d++) {
+    html += '<option value="' + d + '">' + d + '日締め</option>';
+  }
+  sel.innerHTML = html;
+}
+
+function renderModeBar() {
+  var billing = S.prefs.mode === 'billing';
+  var u = $('mode-usage');
+  var b = $('mode-billing');
+  if (u) u.setAttribute('aria-pressed', billing ? 'false' : 'true');
+  if (b) b.setAttribute('aria-pressed', billing ? 'true' : 'false');
+
+  var row = $('card-close-row');
+  if (row) row.hidden = !billing;
+  var sel = $('card-close');
+  if (sel) sel.value = String(normalizeCardClose(S.prefs.cardClose));
+  var hint = $('close-hint');
+  if (hint) {
+    hint.textContent = billing
+      ? '今日のクレカ → ' + monthShort(cardBillingYM(todayISO(), S.prefs.cardClose)) + '引き落とし'
+      : '';
+  }
+}
+
+function setMode(mode) {
+  var next = mode === 'billing' ? 'billing' : 'usage';
+  if (S.prefs.mode === next) return;
+  S.prefs.mode = next;
+  save();
+  renderAll();
+}
+
 function renderMonthBar() {
   $('ym-label').textContent = ymLabel(S.view);
   var isThis = S.view === currentYM();
@@ -1404,9 +1591,14 @@ function renderMonthBar() {
 }
 
 function renderSummary() {
-  var sum = summarize(S.entries, S.view, S.memberFilter);
+  var opts = viewOpts();
+  var billing = opts.mode === 'billing';
+  var sum = summarize(S.entries, S.view, S.memberFilter, opts);
   $('sum-count').textContent = sum.count + '件';
   $('sum-amount').innerHTML = '<span class="yen">¥</span>' + formatNumber(sum.total);
+
+  var label = $('sum-label');
+  if (label) label.textContent = billing ? '合計（引き落とし月）' : '合計';
 
   var note = $('sum-filter-note');
   if (note) {
@@ -1415,7 +1607,7 @@ function renderSummary() {
     else note.textContent = '';
   }
 
-  var prevTotal = summarize(S.entries, shiftYM(S.view, -1), S.memberFilter).total;
+  var prevTotal = summarize(S.entries, shiftYM(S.view, -1), S.memberFilter, opts).total;
   var d = $('sum-delta');
   if (prevTotal > 0) {
     var diff = sum.total - prevTotal;
@@ -1448,10 +1640,28 @@ function renderSummary() {
       '<span class="pay-val">' + (info.total > 0 ? yen(info.total) : '—') + '</span>';
     grid.appendChild(cell);
   });
+
+  /* 引き落とし月モードだけの補足：うちクレカ分と来月引き落とし予定 */
+  var bn = $('bill-note');
+  if (bn) {
+    if (!billing) {
+      bn.hidden = true;
+      bn.innerHTML = '';
+    } else {
+      bn.hidden = false;
+      bn.innerHTML =
+        '<div class="bill-line"><span>うちクレカ<span class="bill-sub">' + escapeHtml(monthShort(S.view)) + '引き落とし分</span></span>' +
+          '<b>' + (sum.cardTotal > 0 ? yen(sum.cardTotal) : '—') + '</b></div>' +
+        '<div class="bill-line"><span>来月引き落とし予定<span class="bill-sub">' + escapeHtml(monthShort(shiftYM(S.view, 1))) + '</span></span>' +
+          '<b>' + (sum.nextCardTotal > 0 ? yen(sum.nextCardTotal) : '—') + '</b></div>' +
+        '<div class="bill-line" style="color:#7d8aa0"><span>クレカの締め日</span><b style="font-size:11px;color:#9fabc0">' +
+          escapeHtml(cardCloseLabel(opts.cardClose)) + '・翌月払い</b></div>';
+    }
+  }
 }
 
 function renderChart() {
-  var sum = summarize(S.entries, S.view, S.memberFilter);
+  var sum = summarize(S.entries, S.view, S.memberFilter, viewOpts());
   var box = $('chart');
 
   if (!sum.byCat.length) {
@@ -1486,8 +1696,10 @@ function weekdayLabel(dateStr) {
 
 function renderHistory() {
   var box = $('history');
+  var vopts = viewOpts();
+  var billing = vopts.mode === 'billing';
   var list = filterEntriesByMember(S.entries, S.memberFilter)
-    .filter(function (e) { return ymOf(e.date) === S.view; })
+    .filter(function (e) { return entryEffectiveYM(e, vopts.mode, vopts.cardClose) === S.view; })
     .sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1;
       return String(a.createdAt) < String(b.createdAt) ? 1 : -1;
@@ -1496,6 +1708,8 @@ function renderHistory() {
   if (!list.length) {
     if (S.memberFilter) {
       box.innerHTML = '<div class="empty-state"><span class="big" aria-hidden="true">🧾</span>この記録者の記録はありません<br>「全員」に戻すと他の記録も見られます</div>';
+    } else if (billing) {
+      box.innerHTML = '<div class="empty-state"><span class="big" aria-hidden="true">🧾</span>この引き落とし月の記録はありません<br>クレカの買い物は締め日の翌月にまとまります</div>';
     } else {
       box.innerHTML = '<div class="empty-state"><span class="big" aria-hidden="true">🧾</span>まだ記録がありません<br>上の入力欄に「1200 バスケ」のように1行でどうぞ</div>';
     }
@@ -1527,6 +1741,14 @@ function renderHistory() {
         adj = '<div class="item-adj">元 <b>' + yen(eBase) + '</b> − 残り <b>' + yen(eBase - Number(e.amount || 0)) + '</b> を引いた</div>';
       }
       var eMember = normalizeMember(e.member);
+      /* 引き落とし月モードで、利用月と引き落とし月が違うクレカには「11月利用」の印 */
+      var billBadge = '';
+      if (billing && e.pay === 'card') {
+        var useYM = ymOf(e.date);
+        if (useYM !== cardBillingYM(e.date, vopts.cardClose)) {
+          billBadge = '<span class="bill-badge">' + Number(useYM.slice(5, 7)) + '月利用</span>';
+        }
+      }
       html +=
         '<li class="item" data-id="' + escapeHtml(e.id) + '">' +
           '<div class="item-row1">' +
@@ -1536,6 +1758,7 @@ function renderHistory() {
           adj +
           '<div class="item-row2">' +
             '<select class="cat-sel" data-id="' + escapeHtml(e.id) + '" aria-label="カテゴリ">' + opts + '</select>' +
+            billBadge +
             (eMember ? '<span class="mchip">' + escapeHtml(eMember) + '</span>' : '') +
             '<span class="tag">' + escapeHtml(PAY_LABEL[e.pay] || '未指定') + '</span>' +
             '<span class="row2-actions">' +
@@ -1611,6 +1834,7 @@ function commitMember() {
 
 function renderAll() {
   renderMemberFilter();
+  renderModeBar();
   renderMonthBar();
   renderSummary();
   renderChart();
@@ -1890,18 +2114,22 @@ function importBackupFile(file, mode) {
     }
 
     var before3 = S.entries.slice();
-    var before3Member = S.prefs.member;
+    var before3Prefs = { member: S.prefs.member, cardClose: S.prefs.cardClose, mode: S.prefs.mode };
     S.entries = data.entries;
     S.memberFilter = null;
     if (data.prefs.member) S.prefs.member = data.prefs.member;
     if (PAY_LABEL[data.prefs.lastPay]) S.prefs.lastPay = data.prefs.lastPay;
+    if (data.prefs.cardClose !== null && data.prefs.cardClose !== undefined) S.prefs.cardClose = normalizeCardClose(data.prefs.cardClose);
+    if (data.prefs.mode) S.prefs.mode = data.prefs.mode;
     save();
     cancelMemberEdit();
     renderPayChips();
     renderAll();
     showToast('読み込みました（' + data.entries.length + '件）', '元に戻す', function () {
       S.entries = before3;
-      S.prefs.member = before3Member;
+      S.prefs.member = before3Prefs.member;
+      S.prefs.cardClose = before3Prefs.cardClose;
+      S.prefs.mode = before3Prefs.mode;
       save();
       cancelMemberEdit();
       renderPayChips();
@@ -1939,6 +2167,17 @@ function bind() {
   $('this-month').addEventListener('click', function () {
     S.view = currentYM();
     renderAll();
+  });
+
+  /* 集計の基準：利用月／引き落とし月 */
+  $('mode-usage').addEventListener('click', function () { setMode('usage'); });
+  $('mode-billing').addEventListener('click', function () { setMode('billing'); });
+  $('card-close').addEventListener('change', function (ev) {
+    S.prefs.cardClose = normalizeCardClose(ev.target.value);
+    save();
+    renderAll();
+    showToast('クレカの締め日を「' + cardCloseLabel(S.prefs.cardClose) + '」にしました（' +
+      monthShort(cardBillingYM(todayISO(), S.prefs.cardClose)) + '引き落とし）');
   });
 
   $('history').addEventListener('change', function (ev) {
@@ -2032,6 +2271,7 @@ function init() {
   renderSamples();
   renderPayChips();
   renderMemberField();
+  fillCardCloseOptions();
   bind();
   updatePreview();
   renderAll();
