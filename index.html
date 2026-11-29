@@ -968,6 +968,26 @@ function stableEntryId(fingerprint) {
   return 'm' + h1.toString(36) + h2.toString(36);
 }
 
+/** 保存済み・取り込んだ1件を、アプリの形にそろえる（記録者を含む） */
+function normalizeStoredEntry(raw) {
+  var e = raw || {};
+  var item = {
+    id: String(e.id || ''),
+    date: String(e.date || '').slice(0, 10),
+    amount: Math.round(Number(e.amount) || 0),
+    memo: String(e.memo || ''),
+    category: CATEGORY_NAMES.indexOf(e.category) >= 0 ? e.category : 'その他',
+    pay: PAY_LABEL[e.pay] ? e.pay : 'unspecified',
+    createdAt: String(e.createdAt || ''),
+    member: normalizeMember(e.member)
+  };
+  var base = normalizeBase({ amount: item.amount, base: e.base });
+  if (base) item.base = base;
+  var deductions = normalizeDeductions(e);
+  if (deductions.length) item.deductions = deductions;
+  return item;
+}
+
 /**
  * 手持ちの記録を消さずに、取り込んだ記録を合算する（純粋関数）。
  *  ・同じ id の記録はスキップ
@@ -1004,17 +1024,10 @@ function mergeEntries(existing, incoming) {
     if (!id) id = stableEntryId(print);
     if (seenIds[id]) { skipped += 1; return; }
 
-    var item = {
-      id: id,
-      date: date,
-      amount: amount,
-      memo: String(raw.memo || ''),
-      category: CATEGORY_NAMES.indexOf(raw.category) >= 0 ? raw.category : 'その他',
-      pay: PAY_LABEL[raw.pay] ? raw.pay : 'unspecified',
-      createdAt: String(raw.createdAt || ''),
-      member: normalizeMember(raw.member)
-    };
-    var base = normalizeBase({ amount: item.amount, base: raw.base });
+    var item = normalizeStoredEntry(raw);
+    item.id = id;
+
+    var base = normalizeBase(item);
     if (base) item.base = base;
     var deductions = normalizeDeductions(raw);
     if (deductions.length) item.deductions = deductions;
@@ -1179,19 +1192,9 @@ function load() {
         S.entries = arr.filter(function (e) {
           return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date)) && isFinite(Number(e.amount)) && Number(e.amount) > 0;
         }).map(function (e) {
-          var item = {
-            id: String(e.id || uid()),
-            date: String(e.date),
-            amount: Math.round(Number(e.amount)),
-            memo: String(e.memo || ''),
-            category: CATEGORY_NAMES.indexOf(e.category) >= 0 ? e.category : 'その他',
-            pay: PAY_LABEL[e.pay] ? e.pay : 'unspecified',
-            createdAt: String(e.createdAt || new Date().toISOString())
-          };
-          var base = normalizeBase({ amount: item.amount, base: e.base });
-          if (base) item.base = base;
-          var deductions = normalizeDeductions(e);
-          if (deductions.length) item.deductions = deductions;
+          var item = normalizeStoredEntry(e);
+          if (!item.id) item.id = uid();
+          if (!item.createdAt) item.createdAt = new Date().toISOString();
           return item;
         });
       }
