@@ -86,6 +86,7 @@
   }
   .preview .pv-amount{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
   .preview .sep{color:#3b4658}
+  .preview .pv-base{font-size:11px;color:#93a3bd;font-variant-numeric:tabular-nums;border-left:1px solid #364153;padding-left:8px}
   .pill{
     display:inline-flex;align-items:center;gap:5px;
     font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;
@@ -203,7 +204,7 @@
   .item-memo{font-size:14.5px;font-weight:600;color:#e9eef7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
   .item-memo.empty{color:#6f7c92;font-weight:500}
   .item-amount{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff;flex:0 0 auto}
-  .item-row2{display:flex;align-items:center;gap:7px;margin-top:8px}
+  .item-row2{display:flex;align-items:center;gap:7px;margin-top:8px;flex-wrap:wrap}
   select.cat-sel{
     font-family:inherit;font-size:16px;font-weight:600;color:#cbd6e8;
     background:#141b26;border:1px solid #2a3342;border-radius:9px;
@@ -225,8 +226,61 @@
     padding:5px 9px;cursor:pointer;
   }
   .del:active{background:#1c232f}
+  .row2-actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .row2-actions .del{margin-left:0}
+  .sub-btn{
+    font-family:inherit;font-size:11.5px;font-weight:700;color:#dfe8ff;
+    background:rgba(124,156,255,.13);border:1px solid rgba(124,156,255,.5);
+    border-radius:8px;padding:5px 9px;cursor:pointer;white-space:nowrap;
+  }
+  .sub-btn:active{background:rgba(124,156,255,.28)}
+  .item-adj{font-size:10.5px;color:#93a3bd;margin-top:5px;font-variant-numeric:tabular-nums;line-height:1.45}
+  .item-adj b{color:#dbe5f5;font-weight:700}
   .empty-state{text-align:center;padding:22px 10px;color:var(--muted2);font-size:12.5px}
   .empty-state .big{font-size:26px;display:block;margin-bottom:6px;opacity:.85}
+
+  /* --- 残り分を引くシート --- */
+  .sheet{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center}
+  .sheet[hidden]{display:none}
+  .sheet-backdrop{position:absolute;inset:0;background:rgba(4,6,10,.66);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  .sheet-body{
+    position:relative;width:100%;max-width:560px;
+    background:var(--card);border:1px solid var(--line2);
+    border-top-left-radius:20px;border-top-right-radius:20px;
+    padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+    box-shadow:0 -20px 44px -22px rgba(0,0,0,.95);
+  }
+  .sheet-body h3{margin:0 0 3px;font-size:15.5px;letter-spacing:.01em}
+  .sub-target{font-size:12.5px;color:var(--muted);margin:0 0 13px;line-height:1.55}
+  .sub-target b{color:#fff;font-size:14px;font-variant-numeric:tabular-nums}
+  #sub-input{
+    width:100%;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;
+    padding:13px 14px;border-radius:13px;background:#0c1119;color:var(--text);
+    border:1px solid var(--line2);outline:none;font-family:inherit;
+    -webkit-appearance:none;appearance:none;
+  }
+  #sub-input::placeholder{color:#5d6a80;font-size:14.5px;font-weight:600}
+  #sub-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(124,156,255,.16)}
+  .sub-quick{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+  .sub-quick button{
+    font-family:inherit;font-size:12.5px;font-weight:700;color:#cfdcf7;
+    background:#0f141d;border:1px solid var(--line2);border-radius:999px;
+    padding:8px 13px;cursor:pointer;font-variant-numeric:tabular-nums;
+  }
+  .sub-quick button:active{transform:scale(.96);background:#18202c}
+  .sub-preview{margin-top:13px;font-size:12.5px;color:var(--muted);min-height:20px;line-height:1.6}
+  .sub-preview .eq{font-weight:800;color:#fff;font-size:16px;font-variant-numeric:tabular-nums}
+  .sub-preview .warn{color:#f3a0a0}
+  .sub-actions{display:grid;grid-template-columns:1fr 1.7fr;gap:8px;margin-top:14px}
+  .sub-actions button{
+    font-family:inherit;font-size:15px;font-weight:700;border-radius:13px;padding:14px 10px;cursor:pointer;
+    border:1px solid var(--line2);background:#0f141d;color:#c7d3e6;
+  }
+  .sub-actions button:active{transform:scale(.99)}
+  #sub-ok{background:linear-gradient(180deg,#7c9cff,#5b7cfa);border:0;color:#fff;box-shadow:0 10px 22px -14px rgba(91,124,250,.95)}
+  #sub-ok:disabled{opacity:.4;box-shadow:none}
+  #sub-del{grid-column:1 / -1;color:#f0a3a3;border-color:#3a2a2f;background:transparent;font-size:12.5px;padding:11px;font-weight:600}
+  body.sheet-open{overflow:hidden}
 
   /* --- バックアップ --- */
   .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -276,10 +330,10 @@
 
   <!-- 入力 -->
   <section class="card" aria-labelledby="h-entry">
-    <h2 id="h-entry">1行で入力 <span class="hint">金額とメモは順番自由</span></h2>
+    <h2 id="h-entry">1行で入力 <span class="hint">金額とメモは順番自由／1000-400 もOK</span></h2>
     <input id="entry" type="text" inputmode="text" autocomplete="off" autocorrect="off"
            spellcheck="false" enterkeyhint="done"
-           placeholder="例: 1200、バスケ / 680 セブン / 映画 1900円">
+           placeholder="例: 1200、バスケ / 1000-400 ゲーセン / 680 セブン">
     <div class="preview" id="preview" aria-live="polite"></div>
     <div class="samples" id="samples"></div>
 
@@ -325,7 +379,7 @@
 
   <!-- 履歴 -->
   <section class="card" aria-labelledby="h-list">
-    <h2 id="h-list">履歴 <span class="hint">カテゴリは手動で変更OK</span></h2>
+    <h2 id="h-list">履歴 <span class="hint">「−残り」で残った分を引ける</span></h2>
     <div id="history"></div>
   </section>
 
@@ -345,6 +399,23 @@
     外部通信は行いません。広告・解析・フォント配信もなし。<br>データはJSONで書き出して持ち運べます。
   </footer>
 </main>
+
+<div id="sub-sheet" class="sheet" hidden>
+  <div class="sheet-backdrop" data-sheet-close="1"></div>
+  <div class="sheet-body" role="dialog" aria-modal="true" aria-labelledby="sub-title">
+    <h3 id="sub-title">残り分を引く</h3>
+    <p class="sub-target" id="sub-target"></p>
+    <input id="sub-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+           spellcheck="false" enterkeyhint="done" placeholder="残った金額（引く分）">
+    <div class="sub-quick" id="sub-quick"></div>
+    <div class="sub-preview" id="sub-preview"></div>
+    <div class="sub-actions">
+      <button id="sub-cancel" type="button">やめる</button>
+      <button id="sub-ok" type="button">引く</button>
+      <button id="sub-del" type="button" hidden>0円なのでこの記録を削除</button>
+    </div>
+  </div>
+</div>
 
 <div id="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button class="act" type="button" id="toast-act" hidden></button></div>
 
@@ -502,15 +573,209 @@ function normalizeWidth(input) {
 
 var UNIT_BLOCK_RE = /^(人|個|枚|本|杯|時|間|分|日|月|年|回|件|割|％|%|泊|名|台|冊|着|足|袋|箱|缶|点|位|番|階|歳|倍|km|kg|ml|cm|mm|gb|mb)/i;
 
+/* --- 「残り」「余り」「使った」など、両替まわりの言い回し --- */
+var REST_WORDS = ['残り', '残った', '残る', '余り', 'あまり', '余った', '余る'];
+var SPENT_WORDS = ['使った', 'つかった', '使いました', '使っちゃった'];
+var JOIN_WORDS = ['りょうがえ', '両替して', '両替', 'くずして', 'くずし', '崩して', '崩し',
+  'おろして', 'おろし', '下ろして', '下ろし', 'から', 'のうち', 'うち', 'だけ', 'しか', 'して', '円', '分'];
+
+/* マイナス記号のゆらぎ（− – — ― ‐ ー）を ASCII の「-」にそろえる。数字と数字の間だけ対象。 */
+function normalizeMinusSigns(s) {
+  var out = String(s == null ? '' : s);
+  for (var i = 0; i < 4; i++) {
+    var next = out.replace(/(\d)\s*[−–—―‐ー]\s*(\d)/g, '$1-$2');
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+/* 文字列中の数字を左から全部拾う */
+function findNumbers(s) {
+  var re = /\d+(?:\.\d+)?/g;
+  var m, out = [];
+  while ((m = re.exec(s)) !== null) {
+    out.push({ value: parseFloat(m[0]), start: m.index, end: m.index + m[0].length });
+  }
+  return out;
+}
+
+/* 語群のうち、いちばん先に出てくるものを返す */
+function firstIndexOfAny(s, words) {
+  var best = null;
+  for (var i = 0; i < words.length; i++) {
+    var idx = s.indexOf(words[i]);
+    if (idx !== -1 && (!best || idx < best.index)) best = { index: idx, word: words[i] };
+  }
+  return best;
+}
+
+function stripJoinWords(src) {
+  var out = String(src == null ? '' : src);
+  JOIN_WORDS.forEach(function (w) { out = out.split(w).join(' '); });
+  return out;
+}
+
+function cleanMemo(src) {
+  var memo = String(src == null ? '' : src)
+    .replace(/円|えん|エン/g, ' ')
+    .replace(/[、,。.・\/／|｜:：;；'"“”()（）\[\]【】<>]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (memo.length > 60) memo = memo.slice(0, 60).trim();
+  return memo;
+}
+
 /**
- * 1行入力 → { ok, amount, memo, category, error }
- * 対応例: 「1200、バスケ」「バスケ 1,500円」「680 セブン」「映画 1900円」「１２００ バスケ」
+ * 「1000両替 400残り ゲーセン」「1000円 400円余り」「1000円から400円残った」→ 600円
+ * → { amount, memo, base, deducted } / null
+ */
+function parseRemainderForm(s) {
+  var key = firstIndexOfAny(s, REST_WORDS);
+  if (!key) return null;
+  var before = s.slice(0, key.index);
+  var nums = findNumbers(before);
+  if (nums.length < 2) return null;
+
+  var restTok = nums[nums.length - 1];
+  if (!/^[\s円分]*$/.test(before.slice(restTok.end))) return null;   // 「400残り」の形だけを拾う
+
+  var totalTok = nums[nums.length - 2];
+  var gap = before.slice(totalTok.end, restTok.start);
+  if (!/^[\s円分]*$/.test(gap) && !firstIndexOfAny(gap, JOIN_WORDS)) return null;
+
+  var total = totalTok.value;
+  var rest = restTok.value;
+  if (!(total > 0) || !(rest > 0)) return null;
+
+  var memoSrc = before.slice(0, totalTok.start) + ' ' + stripJoinWords(gap) + ' ' +
+    s.slice(key.index + key.word.length);
+
+  return { amount: Math.round(total - rest), memo: memoSrc, base: Math.round(total), deducted: Math.round(rest) };
+}
+
+/**
+ * 「1000円両替 600円使った ゲーセン」→ 600円（使った分が金額）
+ * → { amount, memo, base, deducted } / null
+ */
+function parseSpentForm(s) {
+  var key = firstIndexOfAny(s, SPENT_WORDS);
+  if (!key) return null;
+  var before = s.slice(0, key.index);
+  var nums = findNumbers(before);
+  if (nums.length < 2) return null;
+
+  var spentTok = nums[nums.length - 1];
+  if (!/^[\s円分だけしか]*$/.test(before.slice(spentTok.end))) return null;
+
+  var totalTok = nums[nums.length - 2];
+  var gap = before.slice(totalTok.end, spentTok.start);
+  if (!/^[\s円分]*$/.test(gap) && !firstIndexOfAny(gap, JOIN_WORDS)) return null;
+
+  var total = totalTok.value;
+  var spent = spentTok.value;
+  if (!(total > 0) || !(spent > 0) || spent > total) return null;
+
+  var memoSrc = before.slice(0, totalTok.start) + ' ' + stripJoinWords(gap) + ' ' +
+    s.slice(key.index + key.word.length);
+
+  return { amount: Math.round(spent), memo: memoSrc, base: Math.round(total), deducted: Math.round(total - spent) };
+}
+
+var ARITH_RE = /(\d+(?:\.\d+)?)\s*円?\s*((?:\s*[+\-]\s*\d+(?:\.\d+)?\s*円?)+)/;
+
+/* 「1000-400」「300+200」「1,000 + 200 - 100」を左から計算 */
+function evalArithmetic(expr) {
+  var t = String(expr).replace(/[円\s]/g, '');
+  var m = t.match(/^(\d+(?:\.\d+)?)((?:[+\-]\d+(?:\.\d+)?)+)$/);
+  if (!m) return null;
+  var val = parseFloat(m[1]);
+  var ops = m[2].match(/[+\-]\d+(?:\.\d+)?/g) || [];
+  for (var i = 0; i < ops.length; i++) {
+    var n = parseFloat(ops[i].slice(1));
+    if (!isFinite(n)) return null;
+    val = ops[i].charAt(0) === '+' ? val + n : val - n;
+  }
+  return isFinite(val) ? val : null;
+}
+
+/** 「1000-400 ゲーセン」→ 600円 / 「300+200 ゲーセン」→ 500円 */
+function parseArithmeticForm(s) {
+  var m = ARITH_RE.exec(s);
+  if (!m) return null;
+  var tail = s.slice(m.index + m[0].length).replace(/^\s+/, '');
+  if (UNIT_BLOCK_RE.test(tail)) return null;             // 「2-3人分」などは数量扱い
+  var value = evalArithmetic(m[1] + m[2]);
+  if (value === null) return null;
+  var first = parseFloat(m[1]);
+  var rest = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length);
+  return { amount: Math.round(value), memo: rest, base: Math.round(first), deducted: Math.round(first - value) };
+}
+
+/**
+ * 履歴の「残り分を引く」計算（純粋関数・entryは変更しない）
+ * → { ok, zero, amount, base, deducted, deductions, error }
+ */
+function computeDeduction(entry, restValue) {
+  var amount = Math.round(Number(entry && entry.amount) || 0);
+  var rest = Math.round(Number(restValue) || 0);
+  if (!(amount > 0)) return { ok: false, zero: false, amount: 0, base: 0, deducted: 0, deductions: [], error: '金額がありません' };
+  if (!(rest > 0)) return { ok: false, zero: false, amount: amount, base: amount, deducted: 0, deductions: [], error: '残った金額を入れてね' };
+  if (rest > amount) return { ok: false, zero: false, amount: amount, base: amount, deducted: 0, deductions: [], error: '残った金額が元の金額より大きいです' };
+
+  var after = amount - rest;
+  var base = Math.round(Number(entry && entry.base) || 0);
+  if (!(base > amount)) base = amount;
+  var prev = Array.isArray(entry && entry.deductions) ? entry.deductions.filter(function (v) {
+    return isFinite(Number(v)) && Number(v) > 0;
+  }).map(function (v) { return Math.round(Number(v)); }) : [];
+
+  return {
+    ok: after > 0,
+    zero: after === 0,
+    amount: after,
+    base: base,
+    deducted: rest,
+    deductions: prev.concat([rest]),
+    error: after === 0 ? '0円になります' : ''
+  };
+}
+
+/**
+ * 1行入力 → { ok, amount, memo, category, error, base, deducted }
+ * 対応例:
+ *   「1200、バスケ」「バスケ 1,500円」「680 セブン」「映画 1900円」「１２００ バスケ」
+ *   「1000-400 ゲーセン」→ 600円（メモ: ゲーセン）
+ *   「300+200 ゲーセン」→ 500円（メモ: ゲーセン）
+ *   「1000両替 400残り ゲーセン」「1000円 400円余り ゲーセン」→ 600円（メモ: ゲーセン）
+ *   「1000円両替 600円使った ゲーセン」→ 600円（メモ: ゲーセン）
  */
 function parseEntry(raw) {
   var s = normalizeWidth(raw);
   // 3桁区切りのカンマだけ除去（1,200 / 12,000,000）。区切り文字としてのカンマは残す。
   s = s.replace(/\d{1,3}(?:,\d{3})+(?!\d)/g, function (m) { return m.replace(/,/g, ''); });
+  s = normalizeMinusSigns(s);
 
+  // ① 両替・残り・引き算の形
+  var shapes = [parseRemainderForm, parseSpentForm, parseArithmeticForm];
+  for (var si = 0; si < shapes.length; si++) {
+    var f = shapes[si](s);
+    if (!f) continue;
+    if (f.amount <= 0) {
+      return {
+        ok: false, amount: 0, memo: '', category: 'その他', base: 0, deducted: 0,
+        error: f.amount === 0 ? '0円になるので記録できません（残り分を確認してね）' : '「残り」が元の金額より大きいです'
+      };
+    }
+    var fmemo = cleanMemo(f.memo);
+    var fbase = f.base > f.amount ? Math.round(f.base) : 0;
+    return {
+      ok: true, amount: Math.round(f.amount), memo: fmemo, category: detectCategory(fmemo), error: '',
+      base: fbase, deducted: fbase ? fbase - Math.round(f.amount) : 0
+    };
+  }
+
+  // ② 単一金額（これまで通り）
   var re = /\d+(?:\.\d+)?/g;
   var best = null;
   var m;
@@ -529,20 +794,14 @@ function parseEntry(raw) {
   }
 
   if (!best) {
-    return { ok: false, amount: 0, memo: '', category: 'その他', error: '金額が見つかりません' };
+    return { ok: false, amount: 0, memo: '', category: 'その他', error: '金額が見つかりません', base: 0, deducted: 0 };
   }
 
   var amount = Math.round(best.value);
   var rest = s.slice(0, best.start) + ' ' + s.slice(best.end);
-  var memo = rest
-    .replace(/円|えん|エン/g, ' ')
-    .replace(/[、,。.・\/／|｜:：;；'"“”()（）\[\]【】<>]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  var memo = cleanMemo(rest);
 
-  if (memo.length > 60) memo = memo.slice(0, 60).trim();
-
-  return { ok: true, amount: amount, memo: memo, category: detectCategory(memo), error: '' };
+  return { ok: true, amount: amount, memo: memo, category: detectCategory(memo), error: '', base: 0, deducted: 0 };
 }
 
 function currentYM() {
@@ -616,9 +875,22 @@ function summarize(entries, ym) {
   };
 }
 
+function normalizeBase(e) {
+  var amount = Math.round(Number(e && e.amount) || 0);
+  var base = Math.round(Number(e && e.base) || 0);
+  return base > amount ? base : 0;
+}
+
+function normalizeDeductions(e) {
+  if (!e || !Array.isArray(e.deductions)) return [];
+  return e.deductions.filter(function (v) {
+    return isFinite(Number(v)) && Number(v) > 0;
+  }).map(function (v) { return Math.round(Number(v)); });
+}
+
 function buildBackup(entries, prefs) {
   var clean = (entries || []).map(function (e) {
-    return {
+    var o = {
       id: String(e.id || ''),
       date: String(e.date || ''),
       amount: Math.round(Number(e.amount) || 0),
@@ -627,6 +899,11 @@ function buildBackup(entries, prefs) {
       pay: PAY_LABEL[e.pay] ? e.pay : 'unspecified',
       createdAt: String(e.createdAt || '')
     };
+    var base = normalizeBase(e);
+    if (base) o.base = base;
+    var deductions = normalizeDeductions(e);
+    if (deductions.length) o.deductions = deductions;
+    return o;
   });
   return JSON.stringify({
     app: 'kakeibo-app',
@@ -650,7 +927,7 @@ function parseBackup(text) {
     var amount = Number(e.amount);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
     if (!isFinite(amount) || amount <= 0) return;
-    out.push({
+    var item = {
       id: String(e.id || ''),
       date: date,
       amount: Math.round(amount),
@@ -658,7 +935,12 @@ function parseBackup(text) {
       category: CATEGORY_NAMES.indexOf(e.category) >= 0 ? e.category : 'その他',
       pay: PAY_LABEL[e.pay] ? e.pay : 'unspecified',
       createdAt: String(e.createdAt || '')
-    });
+    };
+    var base = normalizeBase({ amount: amount, base: e.base });
+    if (base) item.base = base;
+    var deductions = normalizeDeductions(e);
+    if (deductions.length) item.deductions = deductions;
+    out.push(item);
   });
 
   return {
@@ -709,7 +991,7 @@ function load() {
         S.entries = arr.filter(function (e) {
           return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date)) && isFinite(Number(e.amount)) && Number(e.amount) > 0;
         }).map(function (e) {
-          return {
+          var item = {
             id: String(e.id || uid()),
             date: String(e.date),
             amount: Math.round(Number(e.amount)),
@@ -718,6 +1000,11 @@ function load() {
             pay: PAY_LABEL[e.pay] ? e.pay : 'unspecified',
             createdAt: String(e.createdAt || new Date().toISOString())
           };
+          var base = normalizeBase({ amount: item.amount, base: e.base });
+          if (base) item.base = base;
+          var deductions = normalizeDeductions(e);
+          if (deductions.length) item.deductions = deductions;
+          return item;
         });
       }
     }
@@ -794,7 +1081,7 @@ function renderPayChips() {
 }
 
 function renderSamples() {
-  var samples = ['1200、バスケ', '680 セブン', '映画 1900円', 'バスケ 1,500円'];
+  var samples = ['1200、バスケ', '1000-400 ゲーセン', '1000両替 400残り ゲーセン', '680 セブン'];
   var box = $('samples');
   box.innerHTML = '';
   samples.forEach(function (s) {
@@ -821,15 +1108,19 @@ function updatePreview() {
   }
   var p = parseEntry(raw);
   if (!p.ok) {
-    box.innerHTML = '<span style="color:#f3a0a0">金額が見つかりません（例: 1200、バスケ）</span>';
+    box.innerHTML = '<span style="color:#f3a0a0">' + escapeHtml(p.error || '金額が見つかりません') + '（例: 1200、バスケ / 1000-400 ゲーセン）</span>';
     return;
   }
   var color = CATEGORY_COLORS[p.category];
+  var calc = (p.base && p.base > p.amount)
+    ? '<span class="pv-base">元 ' + yen(p.base) + ' − ' + yen(p.deducted) + '</span>'
+    : '';
   box.innerHTML =
     '<span class="pv-amount">' + yen(p.amount) + '</span>' +
     '<span class="sep">／</span>' +
     '<span>' + (p.memo ? escapeHtml(p.memo) : '<span style="color:#6f7c92">メモなし</span>') + '</span>' +
-    '<span class="pill"><span class="cdot" style="background:' + color + '"></span>' + escapeHtml(p.category) + '</span>';
+    '<span class="pill"><span class="cdot" style="background:' + color + '"></span>' + escapeHtml(p.category) + '</span>' +
+    calc;
 }
 
 function addEntry() {
@@ -838,7 +1129,7 @@ function addEntry() {
   var p = parseEntry(raw);
 
   if (!p.ok) {
-    showToast('金額を入れてね（例: 1200、バスケ）');
+    showToast(p.error || '金額を入れてね（例: 1200、バスケ）');
     input.classList.remove('shake');
     void input.offsetWidth;
     input.classList.add('shake');
@@ -856,6 +1147,10 @@ function addEntry() {
     pay: S.prefs.lastPay || 'unspecified',
     createdAt: new Date().toISOString()
   };
+  if (p.base && p.base > p.amount) {
+    entry.base = p.base;
+    entry.deductions = [p.deducted];
+  }
 
   S.entries.push(entry);
   save();
@@ -988,16 +1283,25 @@ function renderHistory() {
       var opts = CATEGORY_NAMES.map(function (n) {
         return '<option value="' + escapeHtml(n) + '"' + (n === e.category ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
       }).join('');
+      var adj = '';
+      var eBase = Math.round(Number(e.base) || 0);
+      if (eBase > Number(e.amount || 0)) {
+        adj = '<div class="item-adj">元 <b>' + yen(eBase) + '</b> − 残り <b>' + yen(eBase - Number(e.amount || 0)) + '</b> を引いた</div>';
+      }
       html +=
         '<li class="item" data-id="' + escapeHtml(e.id) + '">' +
           '<div class="item-row1">' +
             '<span class="item-memo' + (e.memo ? '' : ' empty') + '">' + (e.memo ? escapeHtml(e.memo) : 'メモなし') + '</span>' +
             '<span class="item-amount">' + yen(e.amount) + '</span>' +
           '</div>' +
+          adj +
           '<div class="item-row2">' +
             '<select class="cat-sel" data-id="' + escapeHtml(e.id) + '" aria-label="カテゴリ">' + opts + '</select>' +
             '<span class="tag">' + escapeHtml(PAY_LABEL[e.pay] || '未指定') + '</span>' +
-            '<button class="del" type="button" data-del="' + escapeHtml(e.id) + '">削除</button>' +
+            '<span class="row2-actions">' +
+              '<button class="sub-btn" type="button" data-sub="' + escapeHtml(e.id) + '" aria-label="残り分を引く">−残り</button>' +
+              '<button class="del" type="button" data-del="' + escapeHtml(e.id) + '">削除</button>' +
+            '</span>' +
           '</div>' +
         '</li>';
     });
@@ -1012,6 +1316,130 @@ function renderAll() {
   renderSummary();
   renderChart();
   renderHistory();
+}
+
+function findEntry(id) {
+  for (var i = 0; i < S.entries.length; i++) {
+    if (S.entries[i].id === id) return S.entries[i];
+  }
+  return null;
+}
+
+/* ---------- 残り分を引くシート ---------- */
+var QUICK_RESTS = [100, 200, 300, 400, 500, 1000];
+var sheetId = null;
+
+function renderQuickRests() {
+  var box = $('sub-quick');
+  box.innerHTML = '';
+  QUICK_RESTS.forEach(function (v) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = '−' + formatNumber(v);
+    b.addEventListener('click', function () {
+      $('sub-input').value = String(v);
+      updateSubSheet();
+    });
+    box.appendChild(b);
+  });
+}
+
+function readSubValue() {
+  var raw = String($('sub-input').value || '').replace(/[^0-9]/g, '');
+  var v = parseInt(raw, 10);
+  return isFinite(v) ? v : 0;
+}
+
+function openSubSheet(id) {
+  var e = findEntry(id);
+  if (!e) return;
+  sheetId = id;
+  $('sub-target').innerHTML = '<b>' + escapeHtml(e.memo || 'メモなし') + '</b> の <b>' + yen(e.amount) + '</b> から、残った分を引きます';
+  $('sub-input').value = '';
+  updateSubSheet();
+  $('sub-sheet').hidden = false;
+  document.body.classList.add('sheet-open');
+  setTimeout(function () { try { $('sub-input').focus(); } catch (err) {} }, 40);
+}
+
+function closeSubSheet() {
+  $('sub-sheet').hidden = true;
+  document.body.classList.remove('sheet-open');
+  sheetId = null;
+}
+
+function updateSubSheet() {
+  var e = findEntry(sheetId);
+  var pv = $('sub-preview');
+  var ok = $('sub-ok');
+  var del = $('sub-del');
+  if (!del) return;
+  del.hidden = true;
+  if (!e) { pv.textContent = ''; ok.disabled = true; return; }
+
+  var v = readSubValue();
+  if (!(v > 0)) {
+    pv.innerHTML = '残った金額（引く分）を入れてね。よく使う金額は下のボタンで一発。';
+    ok.disabled = true;
+    ok.textContent = '引く';
+    return;
+  }
+
+  var res = computeDeduction(e, v);
+  if (res.zero) {
+    pv.innerHTML = yen(e.amount) + ' − ' + yen(v) + ' ＝ <span class="eq">' + yen(0) + '</span><br>' +
+      '<span class="warn">0円になるので、このままでは引けません。</span>';
+    ok.disabled = true;
+    ok.textContent = '引く';
+    del.hidden = false;
+    return;
+  }
+  if (!res.ok) {
+    pv.innerHTML = '<span class="warn">' + escapeHtml(res.error) + '</span>（この記録は ' + yen(e.amount) + '）';
+    ok.disabled = true;
+    ok.textContent = '引く';
+    return;
+  }
+
+  pv.innerHTML = yen(e.amount) + ' − ' + yen(v) + '（残り）＝ <span class="eq">' + yen(res.amount) + '</span>';
+  ok.disabled = false;
+  ok.textContent = yen(res.amount) + ' にする';
+}
+
+function confirmSub() {
+  var e = findEntry(sheetId);
+  if (!e) { closeSubSheet(); return; }
+  var v = readSubValue();
+  var res = computeDeduction(e, v);
+  if (!res.ok) return;
+
+  var prev = { amount: e.amount, base: e.base, deductions: e.deductions ? e.deductions.slice() : null };
+  e.amount = res.amount;
+  e.base = res.base;
+  e.deductions = res.deductions;
+  save();
+  renderAll();
+  closeSubSheet();
+
+  var id = e.id;
+  var label = e.memo || '記録';
+  showToast('「' + label + '」を ' + yen(res.amount) + ' に更新（残り ' + yen(v) + ' を引いた）', '元に戻す', function () {
+    var t = findEntry(id);
+    if (!t) return;
+    t.amount = prev.amount;
+    if (prev.base) t.base = prev.base; else delete t.base;
+    if (prev.deductions) t.deductions = prev.deductions; else delete t.deductions;
+    save();
+    renderAll();
+  });
+}
+
+function deleteFromSubSheet() {
+  var e = findEntry(sheetId);
+  if (!e) { closeSubSheet(); return; }
+  var id = e.id;
+  closeSubSheet();
+  deleteEntry(id);
 }
 
 /* ---------- 操作 ---------- */
@@ -1132,8 +1560,29 @@ function bind() {
     }
   });
   $('history').addEventListener('click', function (ev) {
+    var subBtn = ev.target.closest ? ev.target.closest('[data-sub]') : null;
+    if (subBtn) { openSubSheet(subBtn.dataset.sub); return; }
     var btn = ev.target.closest ? ev.target.closest('[data-del]') : null;
     if (btn) deleteEntry(btn.dataset.del);
+  });
+
+  renderQuickRests();
+  $('sub-cancel').addEventListener('click', closeSubSheet);
+  $('sub-ok').addEventListener('click', confirmSub);
+  $('sub-del').addEventListener('click', deleteFromSubSheet);
+  $('sub-sheet').addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (t && t.getAttribute && t.getAttribute('data-sheet-close')) closeSubSheet();
+  });
+  $('sub-input').addEventListener('input', updateSubSheet);
+  $('sub-input').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      if (!$('sub-ok').disabled) confirmSub();
+    }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !$('sub-sheet').hidden) closeSubSheet();
   });
 
   $('export').addEventListener('click', exportBackup);
