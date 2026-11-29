@@ -291,7 +291,40 @@
   }
   .tool:active{transform:scale(.985)}
   .tool.danger{color:#f0a3a3;border-color:#3a2a2f;grid-column:1 / -1;font-size:12px;padding:11px}
+  .tool.merge{
+    grid-column:1 / -1;color:#dfe8ff;background:rgba(124,156,255,.09);
+    border-color:rgba(124,156,255,.55);font-size:13px;
+  }
   .note{font-size:11px;color:var(--muted2);margin-top:10px;line-height:1.6}
+
+  /* --- 記録者（誰） --- */
+  .member-line{display:flex;align-items:center;gap:9px;margin-top:12px}
+  .mlabel{font-size:11.5px;color:var(--muted2);flex:0 0 auto}
+  .member-input{
+    flex:1;min-width:0;font-family:inherit;font-size:15px;color:var(--text);
+    background:#0c1119;border:1px solid var(--line2);border-radius:11px;
+    padding:10px 12px;outline:none;-webkit-appearance:none;appearance:none;
+  }
+  .member-input::placeholder{color:#5d6a80;font-size:12.5px}
+  .member-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(124,156,255,.16)}
+  .mrow-filter{display:flex;gap:7px;flex-wrap:wrap;margin:-2px 0 12px}
+  .mrow-filter[hidden]{display:none}
+  .fchip{
+    font-family:inherit;font-size:12px;font-weight:600;color:#a9b6cc;
+    background:#0f141d;border:1px solid var(--line2);border-radius:999px;
+    padding:6px 11px;cursor:pointer;
+    max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .fchip:active{transform:scale(.97)}
+  .fchip[aria-pressed="true"]{
+    color:#eaf0ff;background:rgba(124,156,255,.18);border-color:rgba(124,156,255,.72);
+  }
+  .mchip{
+    font-size:10.5px;font-weight:700;color:#cfe0ff;
+    background:rgba(124,156,255,.14);border:1px solid rgba(124,156,255,.42);
+    border-radius:999px;padding:2px 8px;
+    max-width:33vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
   footer{text-align:center;font-size:10.5px;color:#4f5b6e;margin-top:22px;line-height:1.6}
 
   /* --- トースト --- */
@@ -342,6 +375,13 @@
       <div class="chips" id="pay-chips" role="group" aria-label="支払い方法"></div>
     </div>
 
+    <div class="member-line">
+      <span class="mlabel">記録者</span>
+      <input id="member-name" class="member-input" type="text" maxlength="12"
+             autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"
+             placeholder="自分の名前（例: つばさ）">
+    </div>
+
     <div class="row">
       <span class="row-label">日付</span>
       <input id="date" type="date">
@@ -361,7 +401,8 @@
 
   <!-- サマリー -->
   <section class="card" aria-labelledby="h-sum">
-    <h2 id="h-sum">月間サマリー</h2>
+    <h2 id="h-sum">月間サマリー <span class="hint" id="sum-filter-note"></span></h2>
+    <div class="mrow-filter" id="member-filter" role="group" aria-label="記録者で絞り込み"></div>
     <div class="sum-top">
       <span class="sum-label">合計</span>
       <span class="sum-count" id="sum-count">0件</span>
@@ -388,11 +429,12 @@
     <h2 id="h-backup">バックアップ</h2>
     <div class="tools">
       <button class="tool" type="button" id="export">⬇︎ 書き出し</button>
-      <button class="tool" type="button" id="import-btn">⬆︎ 読み込み</button>
+      <button class="tool" type="button" id="import-btn">⬆︎ 復元（読み込み）</button>
+      <button class="tool merge" type="button" id="merge-btn">＋ 合算して読み込む</button>
       <button class="tool danger" type="button" id="clear">すべてのデータを消す</button>
     </div>
     <input type="file" id="file" accept=".json,application/json" hidden>
-    <p class="note">データはこの端末のブラウザ内（localStorage）にだけ保存されます。機種変更やブラウザのデータ消去に備えて、ときどき書き出ししておくと安心です。</p>
+    <p class="note">データはこの端末のブラウザ内（localStorage）にだけ保存されます。機種変更やブラウザのデータ消去に備えて、ときどき書き出ししておくと安心です。<br>家族とまとめるときは、お互いに書き出したJSONを「合算して読み込む」で取り込めます。同じ記録は二重になりません。</p>
   </section>
 
   <footer>
@@ -830,9 +872,9 @@ function ymLabel(ym) {
   return Number(p[0]) + '年' + Number(p[1]) + '月';
 }
 
-/** 指定月の集計 */
-function summarize(entries, ym) {
-  var list = (entries || []).filter(function (e) { return ymOf(e.date) === ym; });
+/** 指定月の集計（memberFilter を渡すと、その記録者だけを集計する） */
+function summarize(entries, ym, memberFilter) {
+  var list = filterEntriesByMember(entries, memberFilter).filter(function (e) { return ymOf(e.date) === ym; });
 
   var total = 0;
   var byPay = {};
@@ -888,7 +930,139 @@ function normalizeDeductions(e) {
   }).map(function (v) { return Math.round(Number(v)); });
 }
 
+/* --- 記録者（誰の記録か） --- */
+var MEMBER_MAX_LEN = 12;
+var MEMBER_NONE = '__none__';
+
+/** 記録者名をそろえる（空白の連続を1つに、前後の空白を落とす、12文字まで） */
+function normalizeMember(value) {
+  var s = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  if (s.length > MEMBER_MAX_LEN) s = s.slice(0, MEMBER_MAX_LEN).trim();
+  return s;
+}
+
+/** 合算の重複判定に使う指紋（id を持たない旧データでも二重取り込みを防ぐ） */
+function entryFingerprint(e) {
+  var o = e || {};
+  return [
+    String(o.date || '').slice(0, 10),
+    Math.round(Number(o.amount) || 0),
+    String(o.memo || ''),
+    CATEGORY_NAMES.indexOf(o.category) >= 0 ? o.category : 'その他',
+    PAY_LABEL[o.pay] ? o.pay : 'unspecified',
+    String(o.createdAt || ''),
+    normalizeMember(o.member)
+  ].join('|');
+}
+
+/** 指紋から作る決まったID（同じデータを何度取り込んでも同じIDになる） */
+function stableEntryId(fingerprint) {
+  var h1 = 0x811c9dc5;
+  var h2 = 0x01000193;
+  var s = String(fingerprint);
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    h1 = ((h1 ^ c) * 16777619) >>> 0;
+    h2 = ((h2 + c * (i + 7)) * 33) >>> 0;
+  }
+  return 'm' + h1.toString(36) + h2.toString(36);
+}
+
+/**
+ * 手持ちの記録を消さずに、取り込んだ記録を合算する（純粋関数）。
+ *  ・同じ id の記録はスキップ
+ *  ・id が無くても内容（日付・金額・メモ・カテゴリ・支払い・作成時刻・記録者）が同じならスキップ
+ *  ・記録者が付いていない旧データもそのまま受け入れる
+ * → { entries, added, skipped }
+ */
+function mergeEntries(existing, incoming) {
+  var out = Array.isArray(existing) ? existing.slice() : [];
+  var add = Array.isArray(incoming) ? incoming : [];
+  var seenIds = {};
+  var seenPrints = {};
+
+  out.forEach(function (e) {
+    if (!e) return;
+    var id = String(e.id || '');
+    if (id) seenIds[id] = true;
+    seenPrints[entryFingerprint(e)] = true;
+  });
+
+  var added = [];
+  var skipped = 0;
+  var invalid = 0;
+
+  add.forEach(function (raw) {
+    if (!raw) { invalid += 1; return; }
+    var date = String(raw.date || '').slice(0, 10);
+    var amount = Math.round(Number(raw.amount));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isFinite(amount) || amount <= 0) { invalid += 1; return; }
+    var print = entryFingerprint(raw);
+    var id = String(raw.id || '');
+    if (id && seenIds[id]) { skipped += 1; return; }
+    if (seenPrints[print]) { skipped += 1; return; }
+    if (!id) id = stableEntryId(print);
+    if (seenIds[id]) { skipped += 1; return; }
+
+    var item = {
+      id: id,
+      date: date,
+      amount: amount,
+      memo: String(raw.memo || ''),
+      category: CATEGORY_NAMES.indexOf(raw.category) >= 0 ? raw.category : 'その他',
+      pay: PAY_LABEL[raw.pay] ? raw.pay : 'unspecified',
+      createdAt: String(raw.createdAt || ''),
+      member: normalizeMember(raw.member)
+    };
+    var base = normalizeBase({ amount: item.amount, base: raw.base });
+    if (base) item.base = base;
+    var deductions = normalizeDeductions(raw);
+    if (deductions.length) item.deductions = deductions;
+
+    seenIds[id] = true;
+    seenPrints[print] = true;
+    out.push(item);
+    added.push(item);
+  });
+
+  return { entries: out, added: added, skipped: skipped, invalid: invalid };
+}
+
+/**
+ * 入っている記録者と件数（記録者のいないデータがあるかも返す）
+ * → { members: [{ name, count }], hasUnassigned }
+ */
+function listMembers(entries) {
+  var map = {};
+  var order = [];
+  var hasUnassigned = false;
+  (entries || []).forEach(function (e) {
+    if (!e) return;
+    var m = normalizeMember(e.member);
+    if (!m) { hasUnassigned = true; return; }
+    if (!map[m]) { map[m] = 0; order.push(m); }
+    map[m] += 1;
+  });
+  return {
+    members: order.map(function (n) { return { name: n, count: map[n] }; }),
+    hasUnassigned: hasUnassigned
+  };
+}
+
+/** 記録者で絞り込む（null/''＝全員、MEMBER_NONE＝記録者なし、それ以外＝その名前） */
+function filterEntriesByMember(entries, memberFilter) {
+  var list = Array.isArray(entries) ? entries : [];
+  if (!memberFilter) return list.slice();
+  if (memberFilter === MEMBER_NONE) {
+    return list.filter(function (e) { return !normalizeMember(e && e.member); });
+  }
+  var target = normalizeMember(memberFilter);
+  if (!target) return list.slice();
+  return list.filter(function (e) { return normalizeMember(e && e.member) === target; });
+}
+
 function buildBackup(entries, prefs) {
+  var p = (prefs && typeof prefs === 'object') ? prefs : {};
   var clean = (entries || []).map(function (e) {
     var o = {
       id: String(e.id || ''),
@@ -899,17 +1073,24 @@ function buildBackup(entries, prefs) {
       pay: PAY_LABEL[e.pay] ? e.pay : 'unspecified',
       createdAt: String(e.createdAt || '')
     };
+    var member = normalizeMember(e.member);
+    if (member) o.member = member;
     var base = normalizeBase(e);
     if (base) o.base = base;
     var deductions = normalizeDeductions(e);
     if (deductions.length) o.deductions = deductions;
     return o;
   });
+  var cleanPrefs = {
+    lastPay: PAY_LABEL[p.lastPay] ? p.lastPay : 'unspecified'
+  };
+  var ownMember = normalizeMember(p.member);
+  if (ownMember) cleanPrefs.member = ownMember;
   return JSON.stringify({
     app: 'kakeibo-app',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
-    prefs: prefs || {},
+    prefs: cleanPrefs,
     entries: clean
   }, null, 2);
 }
@@ -934,7 +1115,8 @@ function parseBackup(text) {
       memo: String(e.memo || ''),
       category: CATEGORY_NAMES.indexOf(e.category) >= 0 ? e.category : 'その他',
       pay: PAY_LABEL[e.pay] ? e.pay : 'unspecified',
-      createdAt: String(e.createdAt || '')
+      createdAt: String(e.createdAt || ''),
+      member: normalizeMember(e.member)
     };
     var base = normalizeBase({ amount: amount, base: e.base });
     if (base) item.base = base;
@@ -943,9 +1125,13 @@ function parseBackup(text) {
     out.push(item);
   });
 
+  var prefsIn = (data.prefs && typeof data.prefs === 'object') ? data.prefs : {};
   return {
     entries: out,
-    prefs: (data.prefs && typeof data.prefs === 'object') ? data.prefs : {}
+    prefs: {
+      lastPay: PAY_LABEL[prefsIn.lastPay] ? prefsIn.lastPay : '',
+      member: normalizeMember(prefsIn.member)
+    }
   };
 }
 /* ===== PURE-LOGIC:END ===== */
@@ -956,11 +1142,13 @@ function parseBackup(text) {
    ========================================================================= */
 var LS_ENTRIES = 'kakeibo.v1.entries';
 var LS_PREFS = 'kakeibo.v1.prefs';
+var fileMode = 'replace';   // 'replace'（復元） / 'merge'（合算）
 
 var S = {
   entries: [],
-  prefs: { lastPay: 'unspecified' },
+  prefs: { lastPay: 'unspecified', member: '' },
   view: currentYM(),
+  memberFilter: null,
   storageOK: true,
   lastUndo: null
 };
@@ -1013,6 +1201,7 @@ function load() {
       var p = JSON.parse(rawP);
       if (p && typeof p === 'object') {
         S.prefs.lastPay = PAY_LABEL[p.lastPay] ? p.lastPay : 'unspecified';
+        S.prefs.member = normalizeMember(p.member);
       }
     }
   } catch (err) {
@@ -1145,7 +1334,8 @@ function addEntry() {
     memo: p.memo,
     category: p.category,
     pay: S.prefs.lastPay || 'unspecified',
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    member: normalizeMember(S.prefs.member)
   };
   if (p.base && p.base > p.amount) {
     entry.base = p.base;
@@ -1177,11 +1367,18 @@ function renderMonthBar() {
 }
 
 function renderSummary() {
-  var sum = summarize(S.entries, S.view);
+  var sum = summarize(S.entries, S.view, S.memberFilter);
   $('sum-count').textContent = sum.count + '件';
   $('sum-amount').innerHTML = '<span class="yen">¥</span>' + formatNumber(sum.total);
 
-  var prevTotal = summarize(S.entries, shiftYM(S.view, -1)).total;
+  var note = $('sum-filter-note');
+  if (note) {
+    if (S.memberFilter === MEMBER_NONE) note.textContent = '記録者なし のみ';
+    else if (S.memberFilter) note.textContent = S.memberFilter + ' のみ';
+    else note.textContent = '';
+  }
+
+  var prevTotal = summarize(S.entries, shiftYM(S.view, -1), S.memberFilter).total;
   var d = $('sum-delta');
   if (prevTotal > 0) {
     var diff = sum.total - prevTotal;
@@ -1217,7 +1414,7 @@ function renderSummary() {
 }
 
 function renderChart() {
-  var sum = summarize(S.entries, S.view);
+  var sum = summarize(S.entries, S.view, S.memberFilter);
   var box = $('chart');
 
   if (!sum.byCat.length) {
@@ -1252,7 +1449,7 @@ function weekdayLabel(dateStr) {
 
 function renderHistory() {
   var box = $('history');
-  var list = S.entries
+  var list = filterEntriesByMember(S.entries, S.memberFilter)
     .filter(function (e) { return ymOf(e.date) === S.view; })
     .sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1;
@@ -1260,7 +1457,11 @@ function renderHistory() {
     });
 
   if (!list.length) {
-    box.innerHTML = '<div class="empty-state"><span class="big" aria-hidden="true">🧾</span>まだ記録がありません<br>上の入力欄に「1200 バスケ」のように1行でどうぞ</div>';
+    if (S.memberFilter) {
+      box.innerHTML = '<div class="empty-state"><span class="big" aria-hidden="true">🧾</span>この記録者の記録はありません<br>「全員」に戻すと他の記録も見られます</div>';
+    } else {
+      box.innerHTML = '<div class="empty-state"><span class="big" aria-hidden="true">🧾</span>まだ記録がありません<br>上の入力欄に「1200 バスケ」のように1行でどうぞ</div>';
+    }
     return;
   }
 
@@ -1288,6 +1489,7 @@ function renderHistory() {
       if (eBase > Number(e.amount || 0)) {
         adj = '<div class="item-adj">元 <b>' + yen(eBase) + '</b> − 残り <b>' + yen(eBase - Number(e.amount || 0)) + '</b> を引いた</div>';
       }
+      var eMember = normalizeMember(e.member);
       html +=
         '<li class="item" data-id="' + escapeHtml(e.id) + '">' +
           '<div class="item-row1">' +
@@ -1297,6 +1499,7 @@ function renderHistory() {
           adj +
           '<div class="item-row2">' +
             '<select class="cat-sel" data-id="' + escapeHtml(e.id) + '" aria-label="カテゴリ">' + opts + '</select>' +
+            (eMember ? '<span class="mchip">' + escapeHtml(eMember) + '</span>' : '') +
             '<span class="tag">' + escapeHtml(PAY_LABEL[e.pay] || '未指定') + '</span>' +
             '<span class="row2-actions">' +
               '<button class="sub-btn" type="button" data-sub="' + escapeHtml(e.id) + '" aria-label="残り分を引く">−残り</button>' +
@@ -1312,10 +1515,46 @@ function renderHistory() {
 }
 
 function renderAll() {
+  renderMemberFilter();
   renderMonthBar();
   renderSummary();
   renderChart();
   renderHistory();
+}
+
+/* ---------- 記録者の絞り込みチップ ---------- */
+function renderMemberFilter() {
+  var box = $('member-filter');
+  if (!box) return;
+  var info = listMembers(S.entries);
+  var own = normalizeMember(S.prefs.member);
+
+  var names = info.members.map(function (m) { return m.name; });
+  if (own && names.indexOf(own) < 0) names.push(own);
+
+  if (S.memberFilter === MEMBER_NONE && !info.hasUnassigned) S.memberFilter = null;
+  if (S.memberFilter && S.memberFilter !== MEMBER_NONE && names.indexOf(normalizeMember(S.memberFilter)) < 0) {
+    S.memberFilter = null;
+  }
+
+  if (!names.length && !info.hasUnassigned) {
+    box.innerHTML = '';
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+
+  var chips = [{ key: null, label: '全員' }];
+  names.forEach(function (n) { chips.push({ key: n, label: n }); });
+  if (info.hasUnassigned) chips.push({ key: MEMBER_NONE, label: '記録者なし' });
+
+  var html = '';
+  chips.forEach(function (c) {
+    var on = (S.memberFilter || null) === c.key;
+    html += '<button class="fchip" type="button" data-member="' + (c.key === null ? '' : escapeHtml(c.key)) + '"' +
+      ' aria-pressed="' + (on ? 'true' : 'false') + '">' + escapeHtml(c.label) + '</button>';
+  });
+  box.innerHTML = html;
 }
 
 function findEntry(id) {
@@ -1486,7 +1725,15 @@ function exportBackup() {
   }
 }
 
-function importBackupFile(file) {
+/* 合算結果の補足（重複・無効の件数） */
+function mergeDetail(res) {
+  var parts = [];
+  if (res && res.skipped) parts.push('重複' + res.skipped + '件');
+  if (res && res.invalid) parts.push('無効' + res.invalid + '件');
+  return parts.length ? '（' + parts.join('・') + 'スキップ）' : '';
+}
+
+function importBackupFile(file, mode) {
   var reader = new FileReader();
   reader.onload = function () {
     var data;
@@ -1500,25 +1747,68 @@ function importBackupFile(file) {
       showToast('有効なデータが入っていませんでした');
       return;
     }
-    var mode = 'replace';
+
+    /* 合算：今の記録を消さずに足す（重複はスキップ・元に戻せる） */
+    if (mode === 'merge') {
+      var before = S.entries.slice();
+      var res = mergeEntries(S.entries, data.entries);
+      S.entries = res.entries;
+      save();
+      renderAll();
+
+      var msg;
+      if (res.added.length) {
+        msg = res.added.length + '件を合算しました';
+      } else {
+        msg = '新しい記録はありませんでした';
+      }
+      msg += mergeDetail(res);
+      showToast(msg, '元に戻す', function () {
+        S.entries = before;
+        save();
+        renderAll();
+      });
+      return;
+    }
+
+    /* 復元（読み込み）：置き換えるか、追加するかを選ぶ */
+    var mode2 = 'replace';
     if (S.entries.length > 0) {
-      mode = window.confirm('読み込み：' + data.entries.length + '件\n\nOK＝今のデータと置き換える\nキャンセル＝今のデータに追加する')
+      mode2 = window.confirm('読み込み：' + data.entries.length + '件\n\nOK＝今のデータと置き換える\nキャンセル＝今のデータに合算して追加する')
         ? 'replace' : 'merge';
     }
-    if (mode === 'replace') {
-      S.entries = data.entries;
-    } else {
-      var have = {};
-      S.entries.forEach(function (e) { have[e.date + '|' + e.amount + '|' + e.memo + '|' + e.createdAt] = true; });
-      data.entries.forEach(function (e) {
-        if (!have[e.date + '|' + e.amount + '|' + e.memo + '|' + e.createdAt]) S.entries.push(e);
+
+    if (mode2 === 'merge') {
+      var before2 = S.entries.slice();
+      var res2 = mergeEntries(S.entries, data.entries);
+      S.entries = res2.entries;
+      save();
+      renderAll();
+      showToast(res2.added.length + '件を追加しました' + mergeDetail(res2), '元に戻す', function () {
+        S.entries = before2;
+        save();
+        renderAll();
       });
+      return;
     }
+
+    var before3 = S.entries.slice();
+    var before3Member = S.prefs.member;
+    S.entries = data.entries;
+    if (data.prefs.member) S.prefs.member = data.prefs.member;
     if (PAY_LABEL[data.prefs.lastPay]) S.prefs.lastPay = data.prefs.lastPay;
     save();
+    $('member-name').value = S.prefs.member || '';
     renderPayChips();
     renderAll();
-    showToast('読み込みました（' + data.entries.length + '件）');
+    showToast('読み込みました（' + data.entries.length + '件）', '元に戻す', function () {
+      S.entries = before3;
+      S.prefs.member = before3Member;
+      save();
+      $('member-name').value = S.prefs.member || '';
+      renderPayChips();
+      renderAll();
+    });
   };
   reader.onerror = function () { showToast('読み込みに失敗しました'); };
   reader.readAsText(file);
@@ -1586,11 +1876,51 @@ function bind() {
   });
 
   $('export').addEventListener('click', exportBackup);
-  $('import-btn').addEventListener('click', function () { $('file').click(); });
+  $('import-btn').addEventListener('click', function () { fileMode = 'replace'; $('file').click(); });
+  $('merge-btn').addEventListener('click', function () {
+    if (!S.entries.length) {
+      showToast('先に自分の記録を入れておくと、合算結果が比べやすいです');
+    }
+    fileMode = 'merge';
+    $('file').click();
+  });
   $('file').addEventListener('change', function (ev) {
     var f = ev.target.files && ev.target.files[0];
-    if (f) importBackupFile(f);
+    var mode = fileMode;
+    fileMode = 'replace';
+    if (f) importBackupFile(f, mode);
     ev.target.value = '';
+  });
+
+  /* 記録者（自分）の設定 */
+  var memberInput = $('member-name');
+  if (memberInput) {
+    var commitMember = function () {
+      var m = normalizeMember(memberInput.value);
+      memberInput.value = m;
+      if (m === S.prefs.member) return;
+      S.prefs.member = m;
+      save();
+      renderAll();
+      showToast(m ? '記録者を「' + m + '」にしました。新しい記録に付きます' : '記録者の名前を消しました');
+    };
+    memberInput.addEventListener('change', commitMember);
+    memberInput.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        commitMember();
+        memberInput.blur();
+      }
+    });
+  }
+
+  /* 記録者の絞り込み */
+  $('member-filter').addEventListener('click', function (ev) {
+    var btn = ev.target.closest ? ev.target.closest('[data-member]') : null;
+    if (!btn) return;
+    var v = btn.getAttribute('data-member') || '';
+    S.memberFilter = v || null;
+    renderAll();
   });
   $('clear').addEventListener('click', function () {
     if (!S.entries.length) { showToast('データは空です'); return; }
@@ -1606,6 +1936,7 @@ function init() {
   el.date = $('date');
   load();
   $('date').value = todayISO();
+  $('member-name').value = S.prefs.member || '';
   S.view = currentYM();
   renderSamples();
   renderPayChips();
