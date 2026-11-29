@@ -298,13 +298,42 @@
   .note{font-size:11px;color:var(--muted2);margin-top:10px;line-height:1.6}
 
   /* --- 記録者（誰） --- */
-  .member-line{display:flex;align-items:center;gap:9px;margin-top:12px}
+  .member-line{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap;min-height:40px}
+  .member-line [hidden]{display:none !important}
   .mlabel{font-size:11.5px;color:var(--muted2);flex:0 0 auto}
   .member-input{
-    flex:1;min-width:0;font-family:inherit;font-size:15px;color:var(--text);
+    flex:1 1 110px;min-width:0;font-family:inherit;font-size:15px;color:var(--text);
     background:#0c1119;border:1px solid var(--line2);border-radius:11px;
     padding:10px 12px;outline:none;-webkit-appearance:none;appearance:none;
   }
+  .member-chip{
+    font-family:inherit;font-size:14.5px;font-weight:700;color:#eaf0ff;
+    background:rgba(124,156,255,.16);border:1px solid rgba(124,156,255,.55);
+    border-radius:999px;padding:8px 13px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:6px;
+    max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .member-chip:active{transform:scale(.97);background:rgba(124,156,255,.26)}
+  .member-chip .mname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .member-chip .pen{font-size:11px;opacity:.7;flex:0 0 auto}
+  .member-change{
+    margin-left:auto;font-family:inherit;font-size:12px;font-weight:700;color:#cfe0ff;
+    background:transparent;border:1px solid rgba(124,156,255,.35);border-radius:999px;
+    padding:6px 12px;cursor:pointer;
+  }
+  .member-change:active{transform:scale(.97);background:rgba(124,156,255,.12)}
+  .member-save{
+    font-family:inherit;font-size:13px;font-weight:700;color:#fff;
+    background:linear-gradient(180deg,#7c9cff,#5b7cfa);border:0;border-radius:11px;
+    padding:10px 14px;cursor:pointer;box-shadow:0 8px 18px -12px rgba(91,124,250,.95);
+  }
+  .member-save:active{transform:scale(.97)}
+  .member-cancel{
+    font-family:inherit;font-size:12.5px;font-weight:600;color:#a9b6cc;
+    background:#0f141d;border:1px solid var(--line2);border-radius:11px;
+    padding:10px 12px;cursor:pointer;
+  }
+  .member-cancel:active{transform:scale(.97)}
   .member-input::placeholder{color:#5d6a80;font-size:12.5px}
   .member-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(124,156,255,.16)}
   .mrow-filter{display:flex;gap:7px;flex-wrap:wrap;margin:-2px 0 12px}
@@ -375,11 +404,15 @@
       <div class="chips" id="pay-chips" role="group" aria-label="支払い方法"></div>
     </div>
 
-    <div class="member-line">
+    <div class="member-line" id="member-line">
       <span class="mlabel">記録者</span>
+      <button class="member-chip" type="button" id="member-chip" title="タップで変更" hidden></button>
+      <button class="member-change" type="button" id="member-change" hidden>変更</button>
       <input id="member-name" class="member-input" type="text" maxlength="12"
              autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"
              placeholder="自分の名前（例: つばさ）">
+      <button class="member-save" type="button" id="member-save">設定</button>
+      <button class="member-cancel" type="button" id="member-cancel" hidden>やめる</button>
     </div>
 
     <div class="row">
@@ -1518,6 +1551,64 @@ function renderHistory() {
   box.innerHTML = html;
 }
 
+/* ---------- 記録者の確定表示・編集 ---------- */
+var memberEditing = false;
+
+/* 保存済みの名前はチップで固定表示。未設定のときは最初から入力欄＋「設定」。 */
+function renderMemberField() {
+  var input = $('member-name');
+  var chip = $('member-chip');
+  var change = $('member-change');
+  var saveBtn = $('member-save');
+  var cancelBtn = $('member-cancel');
+  if (!input || !chip) return;
+
+  var cur = normalizeMember(S.prefs.member);
+  var editing = memberEditing || !cur;
+
+  input.hidden = !editing;
+  saveBtn.hidden = !editing;
+  cancelBtn.hidden = !(editing && cur);   // 「やめる」は変更時だけ（未設定時は「設定」のみ）
+  chip.hidden = editing;
+  change.hidden = editing;
+
+  if (editing) {
+    input.value = cur;
+    saveBtn.textContent = cur ? '保存' : '設定';
+  } else {
+    chip.innerHTML = '<span class="mname">' + escapeHtml(cur) + '</span><span class="pen" aria-hidden="true">✎</span>';
+    chip.setAttribute('aria-label', '記録者 ' + cur + '（タップで変更）');
+  }
+}
+
+function startMemberEdit() {
+  memberEditing = true;
+  renderMemberField();
+  var input = $('member-name');
+  if (!input) return;
+  input.focus();
+  try { input.select(); } catch (e) {}
+}
+
+function cancelMemberEdit() {
+  memberEditing = false;
+  renderMemberField();
+}
+
+function commitMember() {
+  var input = $('member-name');
+  if (!input) return;
+  var m = normalizeMember(input.value);
+  memberEditing = false;
+  input.blur();
+  if (m === S.prefs.member) { renderMemberField(); return; }
+  S.prefs.member = m;
+  save();
+  renderMemberField();
+  renderAll();
+  showToast(m ? '記録者を「' + m + '」にしました。新しい記録に付きます' : '記録者の名前を消しました（次の記録は「記録者なし」）');
+}
+
 function renderAll() {
   renderMemberFilter();
   renderMonthBar();
@@ -1805,14 +1896,14 @@ function importBackupFile(file, mode) {
     if (data.prefs.member) S.prefs.member = data.prefs.member;
     if (PAY_LABEL[data.prefs.lastPay]) S.prefs.lastPay = data.prefs.lastPay;
     save();
-    $('member-name').value = S.prefs.member || '';
+    cancelMemberEdit();
     renderPayChips();
     renderAll();
     showToast('読み込みました（' + data.entries.length + '件）', '元に戻す', function () {
       S.entries = before3;
       S.prefs.member = before3Member;
       save();
-      $('member-name').value = S.prefs.member || '';
+      cancelMemberEdit();
       renderPayChips();
       renderAll();
     });
@@ -1899,27 +1990,20 @@ function bind() {
     ev.target.value = '';
   });
 
-  /* 記録者（自分）の設定 */
-  var memberInput = $('member-name');
-  if (memberInput) {
-    var commitMember = function () {
-      var m = normalizeMember(memberInput.value);
-      memberInput.value = m;
-      if (m === S.prefs.member) return;
-      S.prefs.member = m;
-      save();
-      renderAll();
-      showToast(m ? '記録者を「' + m + '」にしました。新しい記録に付きます' : '記録者の名前を消しました');
-    };
-    memberInput.addEventListener('change', commitMember);
-    memberInput.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter') {
-        ev.preventDefault();
-        commitMember();
-        memberInput.blur();
-      }
-    });
-  }
+  /* 記録者（自分）の設定：名前タップ／「変更」で編集、保存で確定表示へ */
+  $('member-chip').addEventListener('click', startMemberEdit);
+  $('member-change').addEventListener('click', startMemberEdit);
+  $('member-save').addEventListener('click', commitMember);
+  $('member-cancel').addEventListener('click', cancelMemberEdit);
+  $('member-name').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      commitMember();
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      cancelMemberEdit();
+    }
+  });
 
   /* 記録者の絞り込み */
   $('member-filter').addEventListener('click', function (ev) {
@@ -1947,6 +2031,7 @@ function init() {
   S.view = currentYM();
   renderSamples();
   renderPayChips();
+  renderMemberField();
   bind();
   updatePreview();
   renderAll();
