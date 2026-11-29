@@ -1343,6 +1343,7 @@ function addEntry() {
   }
 
   S.entries.push(entry);
+  S.memberFilter = null;   // 追加した記録が必ず見えるように「全員」に戻す
   save();
 
   input.value = '';
@@ -1753,6 +1754,7 @@ function importBackupFile(file, mode) {
       var before = S.entries.slice();
       var res = mergeEntries(S.entries, data.entries);
       S.entries = res.entries;
+      S.memberFilter = null;
       save();
       renderAll();
 
@@ -1782,6 +1784,7 @@ function importBackupFile(file, mode) {
       var before2 = S.entries.slice();
       var res2 = mergeEntries(S.entries, data.entries);
       S.entries = res2.entries;
+      S.memberFilter = null;
       save();
       renderAll();
       showToast(res2.added.length + '件を追加しました' + mergeDetail(res2), '元に戻す', function () {
@@ -1795,6 +1798,7 @@ function importBackupFile(file, mode) {
     var before3 = S.entries.slice();
     var before3Member = S.prefs.member;
     S.entries = data.entries;
+    S.memberFilter = null;
     if (data.prefs.member) S.prefs.member = data.prefs.member;
     if (PAY_LABEL[data.prefs.lastPay]) S.prefs.lastPay = data.prefs.lastPay;
     save();
