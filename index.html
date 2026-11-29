@@ -406,6 +406,54 @@
   }
   footer{text-align:center;font-size:10.5px;color:#4f5b6e;margin-top:22px;line-height:1.6}
 
+  /* --- CSV取り込み --- */
+  .tool.import-csv{
+    grid-column:1 / -1;color:#c8f5e0;background:rgba(52,211,153,.08);
+    border-color:rgba(52,211,153,.45);font-size:12.5px;gap:5px;
+  }
+  .csv-body{max-height:90vh;display:flex;flex-direction:column}
+  .csv-meta{font-size:11.5px;color:var(--muted2);margin:0 0 9px;line-height:1.5}
+  .csv-summary{font-size:12.5px;color:#cbd6e8;background:#0f141d;border:1px solid var(--line2);border-radius:11px;padding:9px 11px;line-height:1.55}
+  .csv-summary b{color:#fff;font-variant-numeric:tabular-nums}
+  .csv-summary .warn{color:#f3c88a}
+  .csv-tools{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+  .csv-mini{
+    font-family:inherit;font-size:11.5px;font-weight:700;color:#cfdcf7;
+    background:#0f141d;border:1px solid var(--line2);border-radius:999px;
+    padding:6px 11px;cursor:pointer;
+  }
+  .csv-mini:active{transform:scale(.96);background:#18202c}
+  .csv-map{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:9px}
+  .csv-map[hidden]{display:none}
+  .csv-map label{display:block;font-size:10.5px;color:var(--muted2)}
+  .csv-map select{
+    width:100%;font-family:inherit;font-size:12.5px;color:#dbe5f5;
+    background:#0f141d;border:1px solid var(--line2);border-radius:9px;
+    padding:7px 6px;margin-top:2px;
+  }
+  .csv-list{
+    margin-top:10px;flex:1 1 auto;min-height:80px;max-height:46vh;
+    overflow-y:auto;-webkit-overflow-scrolling:touch;border-top:1px solid #1f2632;
+  }
+  .csv-row{padding:8px 2px;border-bottom:1px solid #1b222e;transition:opacity .15s}
+  .csv-row:has(.ck:not(:checked)){opacity:.5}
+  .csv-row-main{display:flex;align-items:center;gap:7px}
+  .csv-row .ck{width:18px;height:18px;flex:0 0 auto;accent-color:#7c9cff}
+  .csv-row .cd{font-size:11px;color:#9fabc0;font-variant-numeric:tabular-nums;flex:0 0 auto;width:42px}
+  .csv-row .cm{font-size:13px;color:#e9eef7;flex:1 1 60px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .csv-row .ca{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff;flex:0 0 auto}
+  .csv-row-sub{display:flex;align-items:center;gap:6px;margin-top:5px;padding-left:25px;flex-wrap:wrap}
+  .csv-sel{
+    font-family:inherit;font-size:12px;color:#cbd6e8;background:#141b26;
+    border:1px solid #2a3342;border-radius:8px;padding:4px 6px;max-width:44vw;
+  }
+  .csv-flag{
+    font-size:10px;font-weight:700;color:#f3c88a;background:rgba(251,191,36,.13);
+    border:1px solid rgba(251,191,36,.35);border-radius:999px;padding:1px 7px;white-space:nowrap;
+  }
+  .csv-flag.dup{color:#b9c6dc;background:#1a2230;border-color:#2f394b}
+  .csv-actions{margin-top:12px}
+
   /* --- トースト --- */
   #toast{
     position:fixed;left:50%;transform:translate(-50%,20px);
@@ -526,9 +574,11 @@
       <button class="tool" type="button" id="export">⬇︎ 書き出し</button>
       <button class="tool" type="button" id="import-btn">⬆︎ 復元（読み込み）</button>
       <button class="tool merge" type="button" id="merge-btn">＋ 合算して読み込む</button>
+      <button class="tool import-csv" type="button" id="csv-btn">📄 CSV取り込み（マネーフォワード・クレカ明細）</button>
       <button class="tool danger" type="button" id="clear">すべてのデータを消す</button>
     </div>
     <input type="file" id="file" accept=".json,application/json" hidden>
+    <input type="file" id="csv-file" accept=".csv,text/csv,text/plain" hidden>
     <p class="note">データはこの端末のブラウザ内（localStorage）にだけ保存されます。機種変更やブラウザのデータ消去に備えて、ときどき書き出ししておくと安心です。<br>クレカの締め日と集計モード（利用月／引き落とし月）も一緒に保存されます。<br>家族とまとめるときは、お互いに書き出したJSONを「合算して読み込む」で取り込めます。同じ記録は二重になりません。</p>
   </section>
 
@@ -550,6 +600,30 @@
       <button id="sub-cancel" type="button">やめる</button>
       <button id="sub-ok" type="button">引く</button>
       <button id="sub-del" type="button" hidden>0円なのでこの記録を削除</button>
+    </div>
+  </div>
+</div>
+
+<div id="csv-sheet" class="sheet" hidden>
+  <div class="sheet-backdrop" data-csv-close="1"></div>
+  <div class="sheet-body csv-body" role="dialog" aria-modal="true" aria-labelledby="csv-title">
+    <h3 id="csv-title">📄 CSV取り込み</h3>
+    <p class="csv-meta" id="csv-meta"></p>
+    <div class="csv-summary" id="csv-summary"></div>
+    <div class="csv-tools">
+      <button class="csv-mini" type="button" data-csv-all="on">対象だけON</button>
+      <button class="csv-mini" type="button" data-csv-all="off">全部OFF</button>
+      <button class="csv-mini" type="button" id="csv-map-toggle" aria-expanded="false">列の割り当て</button>
+    </div>
+    <div class="csv-map" id="csv-map" hidden>
+      <label>日付<select id="csv-col-date" aria-label="日付の列"></select></label>
+      <label>金額<select id="csv-col-amount" aria-label="金額の列"></select></label>
+      <label>内容<select id="csv-col-memo" aria-label="内容の列"></select></label>
+    </div>
+    <div class="csv-list" id="csv-list"></div>
+    <div class="sub-actions csv-actions">
+      <button id="csv-cancel" type="button">やめる</button>
+      <button id="csv-commit" type="button">取り込む</button>
     </div>
   </div>
 </div>
@@ -1144,6 +1218,7 @@ function normalizeStoredEntry(raw) {
     createdAt: String(e.createdAt || ''),
     member: normalizeMember(e.member)
   };
+  if (e.srcId) item.srcId = String(e.srcId);
   var base = normalizeBase({ amount: item.amount, base: e.base });
   if (base) item.base = base;
   var deductions = normalizeDeductions(e);
@@ -1249,6 +1324,7 @@ function buildBackup(entries, prefs) {
       pay: PAY_LABEL[e.pay] ? e.pay : 'unspecified',
       createdAt: String(e.createdAt || '')
     };
+    if (e.srcId) o.srcId = String(e.srcId);
     var member = normalizeMember(e.member);
     if (member) o.member = member;
     var base = normalizeBase(e);
@@ -1296,6 +1372,7 @@ function parseBackup(text) {
       createdAt: String(e.createdAt || ''),
       member: normalizeMember(e.member)
     };
+    if (e.srcId) item.srcId = String(e.srcId);
     var base = normalizeBase({ amount: amount, base: e.base });
     if (base) item.base = base;
     var deductions = normalizeDeductions(e);
@@ -1315,6 +1392,462 @@ function parseBackup(text) {
     }
   };
 }
+/* =========================================================================
+   CSV 一括取り込み（マネーフォワードME / カード明細）— 純粋ロジック
+   外部通信なし・文字列と配列だけで完結する。
+   ========================================================================= */
+
+/* --- 文字コード自動判別 ---
+   UTF-8（BOMあり/なし）で読めれば UTF-8、失敗したら Shift_JIS（Windows-31J）。 */
+function stripBomText(text) {
+  var s = String(text == null ? '' : text);
+  return s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s;
+}
+
+function decodeCsvBytes(bytes, DecoderCtor) {
+  var Dec = DecoderCtor || (typeof TextDecoder !== 'undefined' ? TextDecoder : null);
+  if (!Dec || bytes == null) return { text: '', encoding: 'unknown' };
+  try {
+    return { text: stripBomText(new Dec('utf-8', { fatal: true }).decode(bytes)), encoding: 'utf-8' };
+  } catch (e1) {}
+  try {
+    return { text: stripBomText(new Dec('shift_jis').decode(bytes)), encoding: 'shift_jis' };
+  } catch (e2) {}
+  try {
+    return { text: stripBomText(new Dec('utf-8').decode(bytes)), encoding: 'utf-8-lossy' };
+  } catch (e3) {}
+  return { text: '', encoding: 'unknown' };
+}
+
+/* --- CSVパーサ（ダブルクォート・カンマ入り・CRLF/LF/CR） --- */
+function isBlankCsvRow(row) {
+  if (!row || !row.length) return true;
+  for (var i = 0; i < row.length; i++) {
+    if (String(row[i] == null ? '' : row[i]).replace(/[\s\u3000]/g, '') !== '') return false;
+  }
+  return true;
+}
+
+function parseCsvText(text) {
+  var s = stripBomText(text);
+  var rows = [];
+  var row = [];
+  var cell = '';
+  var inQuote = false;
+  var i = 0;
+  var n = s.length;
+  var ch;
+  while (i < n) {
+    ch = s.charAt(i);
+    if (inQuote) {
+      if (ch === '"') {
+        if (s.charAt(i + 1) === '"') { cell += '"'; i += 2; continue; }
+        inQuote = false; i += 1; continue;
+      }
+      cell += ch; i += 1; continue;
+    }
+    if (ch === '"') { inQuote = true; i += 1; continue; }
+    if (ch === ',') { row.push(cell); cell = ''; i += 1; continue; }
+    if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && s.charAt(i + 1) === '\n') i += 1;
+      row.push(cell); cell = '';
+      rows.push(row); row = [];
+      i += 1; continue;
+    }
+    cell += ch; i += 1;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  while (rows.length && isBlankCsvRow(rows[rows.length - 1])) rows.pop();
+  return rows;
+}
+
+/* --- ヘッダー名のゆらぎを吸収 --- */
+var CSV_FIELDS = {
+  date: ['日付', '利用日', '取引日', 'ご利用日', '利用年月日', 'ご利用年月日', '取引年月日', '処理日', '売上日', '使用日', '日'],
+  amount: ['金額（円）', '金額(円)', '金額', '利用金額', 'ご利用金額', '支払金額', 'お支払金額', 'お支払い金額', '支払い金額', '利用額', '取引金額', '出金額', 'ご請求金額', '請求金額'],
+  memo: ['内容', '利用店名・商品名', '利用店名', 'ご利用店名', '利用先', 'ご利用先', 'ご利用先など', '利用場所', '利用箇所', 'ご利用内容', '商品名', '摘要', '備考', 'メモ', '店名'],
+  big: ['大項目'],
+  mid: ['中項目'],
+  transfer: ['振替'],
+  calc: ['計算対象'],
+  id: ['ID'],
+  bank: ['保有金融機関']
+};
+var CSV_FIELD_ORDER = ['date', 'amount', 'memo', 'big', 'mid', 'transfer', 'calc', 'id', 'bank'];
+
+function normalizeCsvHeader(value) {
+  var s = normalizeWidth(String(value == null ? '' : value));
+  return s.replace(/[\s"']/g, '');
+}
+
+function matchCsvFieldInRow(cells, field) {
+  var pats = CSV_FIELDS[field] || [];
+  var list = cells || [];
+  for (var p = 0; p < pats.length; p++) {
+    var want = normalizeCsvHeader(pats[p]);
+    for (var c = 0; c < list.length; c++) {
+      if (normalizeCsvHeader(list[c]) === want) return c;
+    }
+  }
+  return -1;
+}
+
+/* 完全一致で見つからないときのゆるい一致（「ご利用日（速報）」など） */
+function matchCsvFieldLoose(cells, field) {
+  var keys;
+  if (field === 'date') keys = ['日付', '利用日', '取引日', '利用年月日'];
+  else if (field === 'amount') keys = ['金額', '利用額', '請求額'];
+  else if (field === 'memo') keys = ['内容', '摘要', '店名', '利用先', '商品名'];
+  else return -1;
+  var list = cells || [];
+  for (var k = 0; k < keys.length; k++) {
+    for (var c = 0; c < list.length; c++) {
+      var h = normalizeCsvHeader(list[c]);
+      if (h && h.indexOf(keys[k]) !== -1) return c;
+    }
+  }
+  return -1;
+}
+
+function csvColCount(rows) {
+  var data = Array.isArray(rows) ? rows : [];
+  var width = 0;
+  var limit = Math.min(data.length, 40);
+  for (var i = 0; i < limit; i++) {
+    var r = data[i];
+    if (r && r.length > width) width = r.length;
+  }
+  return width;
+}
+
+function csvHeaderLabels(row, width) {
+  var out = [];
+  var w = Math.max(Number(width) || 0, row ? row.length : 0);
+  for (var i = 0; i < w; i++) {
+    var v = row && row[i] != null ? String(row[i]).trim() : '';
+    out.push(v || ('列' + (i + 1)));
+  }
+  return out;
+}
+
+/* --- 日付 --- 2026-11-05 / 2026/11/5 / 2026.11.5 / 2026年11月5日 / 26/11/05 など */
+function parseCsvDate(raw) {
+  var s = normalizeWidth(String(raw == null ? '' : raw)).trim();
+  if (!s) return '';
+  var m = s.match(/^(\d{4})[-\/\.年](\d{1,2})[-\/\.月](\d{1,2})/);
+  if (!m) {
+    m = s.match(/^(\d{2})[-\/\.年](\d{1,2})[-\/\.月](\d{1,2})/);
+    if (!m) return '';
+    var yy = Number(m[1]);
+    m = [m[0], String(yy >= 70 ? 1900 + yy : 2000 + yy), m[2], m[3]];
+  }
+  var y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  if (!(y >= 1900 && y <= 2200) || !(mo >= 1 && mo <= 12) || !(d >= 1 && d <= 31)) return '';
+  return y + '-' + pad2(mo) + '-' + pad2(d);
+}
+
+/* --- 金額 --- 「1,280」「¥1,280」「-1200」「△1,200」「(1,200)」「１２８０」 */
+function parseCsvAmount(raw) {
+  var s = normalizeWidth(String(raw == null ? '' : raw)).trim();
+  if (!s) return { ok: false, amount: 0, sign: 0 };
+  var negative = /^[△▲\-−–—]/.test(s) || /^\(.*\)$/.test(s);
+  var body = s.replace(/[()（）]/g, '').replace(/[¥￥円,\s]/g, '').replace(/^[+\-−–—△▲]/, '');
+  if (!/^\d+(?:\.\d+)?$/.test(body)) return { ok: false, amount: 0, sign: 0 };
+  var v = Math.round(parseFloat(body));
+  if (!isFinite(v) || v <= 0) return { ok: false, amount: 0, sign: 0 };
+  return { ok: true, amount: v, sign: negative ? -1 : 1 };
+}
+
+function cleanCsvMemo(value) {
+  var s = String(value == null ? '' : value).replace(/[\s\u3000]+/g, ' ').trim();
+  s = s.replace(/^["']+|["']+$/g, '').trim();
+  if (s.length > 60) s = s.slice(0, 60).trim();
+  return s;
+}
+
+/* ヘッダーが無いCSVは中身から列を推定する */
+function guessCsvColumns(rows) {
+  var data = Array.isArray(rows) ? rows : [];
+  var sample = data.slice(0, 30);
+  var width = csvColCount(sample);
+  var dateHits = [], numHits = [], textLen = [], c;
+  for (c = 0; c < width; c++) { dateHits[c] = 0; numHits[c] = 0; textLen[c] = 0; }
+  sample.forEach(function (r) {
+    for (var k = 0; k < width; k++) {
+      var v = r && r[k] != null ? String(r[k]).trim() : '';
+      if (!v) continue;
+      if (parseCsvDate(v)) { dateHits[k] += 1; continue; }
+      if (parseCsvAmount(v).ok) { numHits[k] += 1; continue; }
+      textLen[k] += v.length;
+    }
+  });
+  var dateCol = -1, amountCol = -1, memoCol = -1;
+  for (c = 0; c < width; c++) if (dateCol < 0 || dateHits[c] > dateHits[dateCol]) dateCol = c;
+  if (dateCol >= 0 && dateHits[dateCol] <= 0) dateCol = -1;
+  for (c = 0; c < width; c++) {
+    if (c === dateCol) continue;
+    if (amountCol < 0 || numHits[c] > numHits[amountCol]) amountCol = c;
+  }
+  if (amountCol >= 0 && numHits[amountCol] <= 0) amountCol = -1;
+  for (c = 0; c < width; c++) {
+    if (c === dateCol || c === amountCol) continue;
+    if (memoCol < 0 || textLen[c] > textLen[memoCol]) memoCol = c;
+  }
+  return {
+    columns: { date: dateCol, amount: amountCol, memo: memoCol, big: -1, mid: -1, transfer: -1, calc: -1, id: -1, bank: -1 },
+    date: dateCol, amount: amountCol, memo: memoCol, width: width
+  };
+}
+
+/**
+ * CSVの見出しを読んで形式（マネーフォワード／カード明細／汎用）と列の割り当てを返す
+ * → { ok, headerIndex, columns, kind, headerLabels, colCount }
+ */
+function detectCsvFormat(rows) {
+  var data = Array.isArray(rows) ? rows : [];
+  var best = null;
+  var limit = Math.min(data.length, 12);
+  for (var r = 0; r < limit; r++) {
+    var cells = data[r] || [];
+    if (isBlankCsvRow(cells)) continue;
+    var cols = {};
+    var score = 0;
+    for (var f = 0; f < CSV_FIELD_ORDER.length; f++) {
+      var key = CSV_FIELD_ORDER[f];
+      var idx = matchCsvFieldInRow(cells, key);
+      if (idx < 0) idx = matchCsvFieldLoose(cells, key);
+      cols[key] = idx;
+      if (idx >= 0) score += 1;
+    }
+    if (cols.date < 0 || cols.amount < 0) continue;
+    /* 1行目がデータのときに見出しと誤認しない */
+    if (parseCsvDate(cells[cols.date])) continue;
+    if (parseCsvAmount(cells[cols.amount]).ok) continue;
+    if (!best || score > best.score) best = { index: r, columns: cols, score: score };
+  }
+
+  if (best) {
+    var kind = (best.columns.big >= 0 || best.columns.mid >= 0 || best.columns.calc >= 0 ||
+      best.columns.transfer >= 0 || best.columns.id >= 0) ? 'mf' : 'card';
+    var width0 = csvColCount(data);
+    return {
+      ok: true,
+      headerIndex: best.index,
+      columns: best.columns,
+      kind: kind,
+      headerLabels: csvHeaderLabels(data[best.index], width0),
+      colCount: width0
+    };
+  }
+
+  var guess = guessCsvColumns(data);
+  return {
+    ok: guess.date >= 0 && guess.amount >= 0,
+    headerIndex: -1,
+    columns: guess.columns,
+    kind: 'generic',
+    headerLabels: csvHeaderLabels(null, guess.width),
+    colCount: guess.width
+  };
+}
+
+/* マネーフォワードの大項目 → アプリのカテゴリ */
+var MF_CATEGORY_MAP = {
+  '食費': '食費',
+  '日用品': '日用品',
+  '交通費': '交通費',
+  '趣味・娯楽': '趣味・スポーツ',
+  '衣服・美容': '衣服・美容',
+  '美容・衣服': '衣服・美容',
+  '通信費': '通信・固定費',
+  '水道・光熱費': '通信・固定費',
+  '住宅': '通信・固定費',
+  '保険': '通信・固定費',
+  '税金': '通信・固定費',
+  '教養・教育': 'その他',
+  '医療費': 'その他',
+  '特別な支出': 'その他',
+  '現金・カード': 'その他'
+};
+
+function csvCategoryFor(kind, big, mid, memo) {
+  var b = String(big == null ? '' : big).trim();
+  if (kind === 'mf' && b && MF_CATEGORY_MAP[b] && MF_CATEGORY_MAP[b] !== 'その他') return MF_CATEGORY_MAP[b];
+  var text = [memo, mid, b].filter(function (v) { return !!v; }).join(' ');
+  return detectCategory(text);
+}
+
+function csvMemoKey(memo) {
+  return String(memo == null ? '' : memo).replace(/[\s\u3000]/g, '').toLowerCase();
+}
+
+function cellOf(row, idx) {
+  if (!row || idx == null || idx < 0 || idx >= row.length) return '';
+  return String(row[idx] == null ? '' : row[idx]).trim();
+}
+
+/** すでに入っている記録から重複判定の索引を作る（ID一致と内容一致の両方） */
+function buildCsvDupIndex(entries, srcIds) {
+  var ids = {};
+  var prints = {};
+  (entries || []).forEach(function (e) {
+    if (!e) return;
+    if (e.srcId) ids[String(e.srcId)] = true;
+    prints[String(e.date || '').slice(0, 10) + '|' + Math.round(Number(e.amount) || 0) + '|' + csvMemoKey(e.memo)] = true;
+  });
+  (srcIds || []).forEach(function (id) { if (id) ids[String(id)] = true; });
+  return { ids: ids, prints: prints };
+}
+
+/**
+ * CSV → 取り込み候補（プレビュー用）
+ * opts: { detection, existing, seenIds, member, defaultPay, force:{date,amount,memo} }
+ * → { ok, kind, items[], columns, ignored, headerIndex, error }
+ *   各 item: { line, date, amount, memo, category, pay, member, srcId, flag, dup, include }
+ *     flag: '' | 'transfer'（振替） | 'excluded'（計算対象外） | 'income'（収入・返金）
+ *     dup : '' | 'id'（取込済み） | 'content'（同日・同額・同内容）
+ */
+function buildCsvImport(rows, opts) {
+  var o = opts || {};
+  var data = Array.isArray(rows) ? rows : [];
+  var det = o.detection || detectCsvFormat(data);
+  var cols = {};
+  var f, k;
+  for (f = 0; f < CSV_FIELD_ORDER.length; f++) {
+    k = CSV_FIELD_ORDER[f];
+    cols[k] = det && det.columns && typeof det.columns[k] === 'number' ? det.columns[k] : -1;
+  }
+  if (o.force) {
+    if (typeof o.force.date === 'number' && o.force.date >= 0) cols.date = o.force.date;
+    if (typeof o.force.amount === 'number' && o.force.amount >= 0) cols.amount = o.force.amount;
+    if (typeof o.force.memo === 'number' && o.force.memo >= 0) cols.memo = o.force.memo;
+  }
+  if (cols.date < 0 || cols.amount < 0) {
+    return {
+      ok: false, items: [], columns: cols, kind: det && det.kind ? det.kind : 'generic',
+      headerIndex: det && typeof det.headerIndex === 'number' ? det.headerIndex : -1,
+      ignored: 0, error: '日付と金額の列がわかりませんでした'
+    };
+  }
+
+  var kind = det && det.kind ? det.kind : 'generic';
+  var defaultPay = PAY_LABEL[o.defaultPay] ? o.defaultPay : 'card';
+  var member = normalizeMember(o.member);
+  var dupIndex = buildCsvDupIndex(o.existing || [], o.seenIds || []);
+  var headerIndex = det && typeof det.headerIndex === 'number' ? det.headerIndex : -1;
+  var start = headerIndex >= 0 ? headerIndex + 1 : 0;
+  var items = [];
+  var ignored = 0;
+  var contentSeen = {};
+
+  for (var r = start; r < data.length; r++) {
+    var row = data[r] || [];
+    if (isBlankCsvRow(row)) continue;
+    var rawDate = cellOf(row, cols.date);
+    var rawAmount = cellOf(row, cols.amount);
+    var date = parseCsvDate(rawDate);
+    var amt = parseCsvAmount(rawAmount);
+    if (!date || !amt.ok) { ignored += 1; continue; }
+
+    var rawMemo = cols.memo >= 0 ? cellOf(row, cols.memo) : '';
+    var big = cols.big >= 0 ? cellOf(row, cols.big) : '';
+    var mid = cols.mid >= 0 ? cellOf(row, cols.mid) : '';
+    var memo = cleanCsvMemo(rawMemo);
+    if (!memo) memo = cleanCsvMemo(mid) || cleanCsvMemo(big);
+
+    var flag = '';
+    if (kind === 'mf') {
+      /* 振替はまず除外、次にプラス＝収入・返金、そのあと計算対象外 */
+      if (cols.transfer >= 0 && cellOf(row, cols.transfer) === '1') flag = 'transfer';
+      else if (amt.sign > 0) flag = 'income';
+      else if (cols.calc >= 0 && cellOf(row, cols.calc) === '0') flag = 'excluded';
+    } else {
+      if (amt.sign < 0) flag = 'income';                 // カード明細はプラス＝支出、マイナス＝返金
+    }
+
+    var cKey = date + '|' + amt.amount + '|' + csvMemoKey(memo);
+    contentSeen[cKey] = (contentSeen[cKey] || 0) + 1;
+    var rawId = cols.id >= 0 ? cellOf(row, cols.id) : '';
+    var srcId = (kind === 'mf' && rawId)
+      ? ('mf:' + rawId)
+      : ('csv:' + stableEntryId(cKey + '#' + contentSeen[cKey]));
+
+    var dup = '';
+    if (dupIndex.ids[srcId]) dup = 'id';
+    else if (dupIndex.prints[cKey]) dup = 'content';
+
+    items.push({
+      line: r + 1,
+      date: date,
+      amount: amt.amount,
+      memo: memo,
+      category: csvCategoryFor(kind, big, mid, memo),
+      pay: defaultPay,
+      member: member,
+      srcId: srcId,
+      flag: flag,
+      dup: dup,
+      include: !dup && !flag
+    });
+  }
+
+  return {
+    ok: items.length > 0,
+    kind: kind,
+    items: items,
+    columns: cols,
+    headerIndex: headerIndex,
+    ignored: ignored,
+    error: items.length > 0 ? '' : '取り込める行が見つかりませんでした（日付・金額の列を確認してください）'
+  };
+}
+
+/** プレビューの集計 */
+function csvStats(items) {
+  var out = { total: 0, included: 0, includedTotal: 0, dup: 0, off: 0, incomeTotal: 0 };
+  (items || []).forEach(function (it) {
+    if (!it) return;
+    out.total += 1;
+    var amount = Math.round(Number(it.amount) || 0);
+    if (it.flag === 'income') out.incomeTotal += amount;
+    if (it.dup) { out.dup += 1; return; }
+    if (it.include) { out.included += 1; out.includedTotal += amount; }
+    else out.off += 1;
+  });
+  return out;
+}
+
+/** チェックの入った行 → 保存する記録（id は UI 側で付ける） */
+function csvEntriesFromItems(items, meta) {
+  var m = meta || {};
+  var out = [];
+  (items || []).forEach(function (it) {
+    if (!it || !it.include) return;
+    var date = String(it.date || '').slice(0, 10);
+    var amount = Math.round(Number(it.amount) || 0);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(amount > 0)) return;
+    var entry = {
+      id: '',
+      date: date,
+      amount: amount,
+      memo: String(it.memo || ''),
+      category: CATEGORY_NAMES.indexOf(it.category) >= 0 ? it.category : 'その他',
+      pay: PAY_LABEL[it.pay] ? it.pay : 'card',
+      createdAt: String(m.createdAt || ''),
+      member: normalizeMember(it.member)
+    };
+    if (it.srcId) entry.srcId = String(it.srcId);
+    out.push(entry);
+  });
+  return out;
+}
+
+function csvKindLabel(kind) {
+  if (kind === 'mf') return 'マネーフォワードME';
+  if (kind === 'card') return 'カード・明細CSV';
+  return 'CSV（列を推定）';
+}
+
 /* ===== PURE-LOGIC:END ===== */
 
 
@@ -1331,7 +1864,8 @@ var S = {
   view: currentYM(),
   memberFilter: null,
   storageOK: true,
-  lastUndo: null
+  lastUndo: null,
+  csv: null
 };
 
 var el = {};
@@ -2000,6 +2534,223 @@ function deleteFromSubSheet() {
   deleteEntry(id);
 }
 
+/* ---------- CSV取り込み（プレビュー → 確定） ---------- */
+function csvEncodingLabel(enc) {
+  if (enc === 'utf-8') return 'UTF-8';
+  if (enc === 'shift_jis') return 'Shift_JIS';
+  if (enc === 'utf-8-lossy') return 'UTF-8（推定）';
+  return '文字コード不明';
+}
+
+function csvItemFlagText(it) {
+  if (!it) return '';
+  if (it.dup) return it.dup === 'id' ? '取込済み' : '重複';
+  if (it.flag === 'transfer') return '振替';
+  if (it.flag === 'excluded') return '対象外';
+  if (it.flag === 'income') return '収入・返金';
+  return '';
+}
+
+function readCsvFile(file) {
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    try { handleCsvBuffer(reader.result); }
+    catch (err) { showToast('CSVの読み込みに失敗しました'); }
+  };
+  reader.onerror = function () { showToast('CSVの読み込みに失敗しました'); };
+  if (reader.readAsArrayBuffer) reader.readAsArrayBuffer(file);
+  else reader.readAsText(file);
+}
+
+function handleCsvBuffer(buf) {
+  var res = decodeCsvBytes(buf, (typeof TextDecoder !== 'undefined' ? TextDecoder : null));
+  if (!res.text) { showToast('CSVを読み込めませんでした'); return; }
+  handleCsvText(res.text, res.encoding);
+}
+
+function handleCsvText(text, encoding) {
+  var rows = parseCsvText(text);
+  if (!rows.length) { showToast('CSVにデータが入っていません'); return; }
+  S.csv = { rows: rows, encoding: encoding || '', detection: detectCsvFormat(rows), data: null, force: null };
+  rebuildCsv(null);
+  openCsvSheet();
+  if (!S.csv.data || !S.csv.data.ok) {
+    $('csv-map').hidden = false;
+    $('csv-map-toggle').setAttribute('aria-expanded', 'true');
+  }
+}
+
+function rebuildCsv(force) {
+  if (!S.csv) return;
+  var res = buildCsvImport(S.csv.rows, {
+    detection: S.csv.detection,
+    existing: S.entries,
+    member: normalizeMember(S.prefs.member),
+    defaultPay: 'card',
+    force: force || null
+  });
+  S.csv.data = res;
+  S.csv.force = force || null;
+  if (res.ok) renderCsvSheet();
+  else renderCsvSheetError(res);
+}
+
+function readCsvForce() {
+  var d = parseInt($('csv-col-date').value, 10);
+  var a = parseInt($('csv-col-amount').value, 10);
+  var m = parseInt($('csv-col-memo').value, 10);
+  return { date: d, amount: a, memo: m };
+}
+
+function renderCsvMapping(det, cols) {
+  var box = $('csv-map');
+  if (!box) return;
+  var labels = (det && det.headerLabels) || [];
+  var n = Math.max(labels.length, (det && det.colCount) || 0, 1);
+  function options(sel) {
+    var h = '<option value="-1">（なし）</option>';
+    for (var i = 0; i < n; i++) {
+      var lab = labels[i] || ('列' + (i + 1));
+      h += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + escapeHtml(lab) + '</option>';
+    }
+    return h;
+  }
+  $('csv-col-date').innerHTML = options(cols && cols.date >= 0 ? cols.date : -1);
+  $('csv-col-amount').innerHTML = options(cols && cols.amount >= 0 ? cols.amount : -1);
+  $('csv-col-memo').innerHTML = options(cols && cols.memo >= 0 ? cols.memo : -1);
+}
+
+function renderCsvSheetError(res) {
+  var csv = S.csv;
+  if (!csv) return;
+  var det = csv.detection || {};
+  $('csv-meta').innerHTML = escapeHtml(csvKindLabel((res && res.kind) || det.kind || 'generic')) +
+    '・' + escapeHtml(csvEncodingLabel(csv.encoding)) +
+    '・ヘッダー' + (det.headerIndex >= 0 ? (det.headerIndex + 1) + '行目' : 'なし（列を推定）');
+  renderCsvMapping(det, (res && res.columns) || det.columns || {});
+  $('csv-list').innerHTML = '<div class="empty-state"><span class="big" aria-hidden="true">📄</span>' +
+    escapeHtml((res && res.error) || '読み取れませんでした') + '</div>';
+  $('csv-summary').innerHTML = '<span class="warn">「列の割り当て」で日付と金額の列を選ぶと取り込めます</span>';
+  var btn = $('csv-commit');
+  btn.disabled = true;
+  btn.textContent = '取り込む行がありません';
+}
+
+function renderCsvSheet() {
+  var csv = S.csv;
+  if (!csv || !csv.data || !csv.data.ok) { if (csv) renderCsvSheetError(csv.data); return; }
+  var data = csv.data;
+  var det = csv.detection || {};
+
+  $('csv-meta').innerHTML = escapeHtml(csvKindLabel(data.kind)) +
+    '・' + escapeHtml(csvEncodingLabel(csv.encoding)) +
+    '・ヘッダー' + (data.headerIndex >= 0 ? (data.headerIndex + 1) + '行目' : 'なし（列を推定）') +
+    (data.ignored ? '・読めない行' + data.ignored : '');
+
+  renderCsvMapping(det, data.columns || {});
+
+  var html = '';
+  data.items.forEach(function (it, i) {
+    var flag = csvItemFlagText(it);
+    var catOpts = CATEGORY_NAMES.map(function (n) {
+      return '<option value="' + escapeHtml(n) + '"' + (n === it.category ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
+    }).join('');
+    var payOpts = PAY_METHODS.map(function (p) {
+      return '<option value="' + p.key + '"' + (p.key === it.pay ? ' selected' : '') + '>' + escapeHtml(p.label) + '</option>';
+    }).join('');
+    html +=
+      '<div class="csv-row" data-csv-row="' + i + '">' +
+        '<div class="csv-row-main">' +
+          '<input class="ck" type="checkbox" data-csv-ck="' + i + '"' + (it.include ? ' checked' : '') +
+            ' aria-label="この行を取り込む">' +
+          '<span class="cd">' + escapeHtml(String(it.date).slice(5).replace('-', '/')) + '</span>' +
+          '<span class="cm">' + (it.memo ? escapeHtml(it.memo) : '<span style="color:#6f7c92">メモなし</span>') + '</span>' +
+          '<span class="ca">' + yen(it.amount) + '</span>' +
+        '</div>' +
+        '<div class="csv-row-sub">' +
+          '<select class="csv-sel" data-csv-cat="' + i + '" aria-label="カテゴリ">' + catOpts + '</select>' +
+          '<select class="csv-sel" data-csv-pay="' + i + '" aria-label="支払い方法">' + payOpts + '</select>' +
+          (flag ? '<span class="csv-flag' + (it.dup ? ' dup' : '') + '">' + escapeHtml(flag) + '</span>' : '') +
+        '</div>' +
+      '</div>';
+  });
+  $('csv-list').innerHTML = html || '<div class="empty-state">取り込める行がありません</div>';
+  updateCsvFooter();
+}
+
+function updateCsvFooter() {
+  if (!S.csv || !S.csv.data || !S.csv.data.ok) return;
+  var s = csvStats(S.csv.data.items);
+  var msg = '取り込み <b>' + s.included + '件</b> ／ 合計 <b>' + yen(s.includedTotal) + '</b>';
+  var extra = [];
+  if (s.dup) extra.push('重複' + s.dup + '件');
+  if (s.off) extra.push('対象外' + s.off + '件');
+  if (extra.length) msg += '<br><span class="warn">' + escapeHtml(extra.join('・')) + ' はOFF（チェックで戻せます）</span>';
+  if (s.incomeTotal) msg += '<br><span class="warn">＋の金額（収入・返金）' + yen(s.incomeTotal) + ' は初期OFF</span>';
+  $('csv-summary').innerHTML = msg;
+  var btn = $('csv-commit');
+  btn.disabled = s.included <= 0;
+  btn.textContent = s.included > 0 ? s.included + '件を取り込む' : '取り込む行がありません';
+}
+
+function setCsvRowInclude(i, on) {
+  if (!S.csv || !S.csv.data || !S.csv.data.ok) return;
+  var it = S.csv.data.items[i];
+  if (!it) return;
+  it.include = !!on;
+  updateCsvFooter();
+}
+
+function setAllCsvRows(mode) {
+  if (!S.csv || !S.csv.data || !S.csv.data.ok) return;
+  var on = mode === 'on';
+  S.csv.data.items.forEach(function (it) {
+    it.include = on ? (!it.dup && !it.flag) : false;
+  });
+  renderCsvSheet();
+}
+
+function openCsvSheet() {
+  $('csv-sheet').hidden = false;
+  document.body.classList.add('sheet-open');
+}
+
+function closeCsvSheet() {
+  $('csv-sheet').hidden = true;
+  document.body.classList.remove('sheet-open');
+  S.csv = null;
+}
+
+function commitCsvImport() {
+  if (!S.csv || !S.csv.data || !S.csv.data.ok) return;
+  var items = S.csv.data.items;
+  var entries = csvEntriesFromItems(items, { createdAt: new Date().toISOString() });
+  if (!entries.length) { showToast('取り込む行がありません'); return; }
+
+  var stamp = Date.now().toString(36);
+  entries.forEach(function (e, i) {
+    e.id = 'c' + stamp + i.toString(36) + Math.random().toString(36).slice(2, 5);
+  });
+
+  var before = S.entries.slice();
+  S.entries = S.entries.concat(entries);
+  S.memberFilter = null;
+  save();
+
+  var last = entries[entries.length - 1];
+  S.view = entryEffectiveYM(last, S.prefs.mode, S.prefs.cardClose) || ymOf(last.date);
+  closeCsvSheet();
+  renderAll();
+
+  var total = entries.reduce(function (a, e) { return a + (Math.round(Number(e.amount) || 0)); }, 0);
+  showToast(entries.length + '件を取り込みました（' + yen(total) + '）', '元に戻す', function () {
+    S.entries = before;
+    save();
+    renderAll();
+  });
+}
+
 /* ---------- 操作 ---------- */
 function changeCategory(id, category) {
   var e = S.entries.find(function (x) { return x.id === id; });
@@ -2227,6 +2978,65 @@ function bind() {
     fileMode = 'replace';
     if (f) importBackupFile(f, mode);
     ev.target.value = '';
+  });
+
+  /* CSV取り込み（マネーフォワード・クレカ明細） */
+  $('csv-btn').addEventListener('click', function () { $('csv-file').click(); });
+  $('csv-file').addEventListener('change', function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (f) readCsvFile(f);
+    ev.target.value = '';
+  });
+  $('csv-cancel').addEventListener('click', closeCsvSheet);
+  $('csv-commit').addEventListener('click', commitCsvImport);
+  $('csv-map-toggle').addEventListener('click', function () {
+    var box = $('csv-map');
+    box.hidden = !box.hidden;
+    this.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+  });
+  $('csv-col-date').addEventListener('change', function () { rebuildCsv(readCsvForce()); });
+  $('csv-col-amount').addEventListener('change', function () { rebuildCsv(readCsvForce()); });
+  $('csv-col-memo').addEventListener('change', function () { rebuildCsv(readCsvForce()); });
+  $('csv-sheet').addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t || !t.getAttribute) return;
+    if (t.getAttribute('data-csv-close')) { closeCsvSheet(); return; }
+    var all = t.getAttribute('data-csv-all');
+    if (all) setAllCsvRows(all);
+  });
+  $('csv-list').addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (!t || !t.getAttribute || !S.csv || !S.csv.data || !S.csv.data.ok) return;
+    var items = S.csv.data.items;
+    var ck = t.getAttribute('data-csv-ck');
+    if (ck != null && ck !== '') { setCsvRowInclude(parseInt(ck, 10), !!t.checked); return; }
+    var cat = t.getAttribute('data-csv-cat');
+    if (cat != null && cat !== '') {
+      var i1 = parseInt(cat, 10);
+      if (items[i1]) items[i1].category = t.value;
+      return;
+    }
+    var pay = t.getAttribute('data-csv-pay');
+    if (pay != null && pay !== '') {
+      var i2 = parseInt(pay, 10);
+      if (items[i2]) items[i2].pay = t.value;
+    }
+  });
+  $('csv-list').addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t || !t.closest || !S.csv || !S.csv.data || !S.csv.data.ok) return;
+    if (t.closest('select, input, button')) return;
+    var row = t.closest('[data-csv-row]');
+    if (!row) return;
+    var i = parseInt(row.getAttribute('data-csv-row'), 10);
+    var it = S.csv.data.items[i];
+    if (!it) return;
+    setCsvRowInclude(i, !it.include);
+    var box = row.querySelector ? row.querySelector('input[data-csv-ck]') : null;
+    if (box) box.checked = it.include;
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && $('csv-sheet') && !$('csv-sheet').hidden) closeCsvSheet();
   });
 
   /* 記録者（自分）の設定：名前タップ／「変更」で編集、保存で確定表示へ */
