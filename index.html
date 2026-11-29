@@ -1387,8 +1387,8 @@ function updateSubSheet() {
 
   var res = computeDeduction(e, v);
   if (res.zero) {
-    pv.innerHTML = yen(e.amount) + ' − ' + yen(v) + ' ＝ <span class="eq">' + yen(0) + '</span><br>' +
-      '<span class="warn">0円になるので、このままでは引けません。</span>';
+    pv.innerHTML = yen(e.amount) + ' − ' + yen(v) + ' ＝ <span class="eq">¥0</span><br>' +
+      '<span class="warn">0円になるため、このままでは引けません。消す場合は下のボタンから。</span>';
     ok.disabled = true;
     ok.textContent = '引く';
     del.hidden = false;
